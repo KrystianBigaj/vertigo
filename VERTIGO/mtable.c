@@ -86,7 +86,7 @@ void correct_masscenter()
 
  for (i=0; i<nwingsections; i++)
  {
-  totmass += element[i].weight;
+  totmass += wingsection[i].weight; /* Was element[i], the weight of something else */
   mx += wingsection[i].weight*wingsection[i].masscenter.x;
   my += wingsection[i].weight*wingsection[i].masscenter.y;
   mz += wingsection[i].weight*wingsection[i].masscenter.z;

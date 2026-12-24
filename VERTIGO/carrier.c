@@ -271,7 +271,7 @@ cartvektor get_carrier_speed(float x, float y)
  locv.y = -carr_omega_roll*zc;  /* Fortegn OK */
  locv.z =  carr_omega_roll*yc;  /* Fortegn OK */
  locv.z+=  carr_omega_pitch*xc; /* Fortegn OK */
- locv.y =  carr_omega_top*xc;
+ locv.y+=  carr_omega_top*xc;  /* Was "=", which lost the part from rolling above */
 
  loc_vel=vplus(loc_vel,svmult(locv.y,carr_orient.left));
  loc_vel=vplus(loc_vel,svmult(locv.z,carr_orient.top));
@@ -312,7 +312,9 @@ float carrier_deck_alt(float x, float y)
     if ((xc > -91.8) && (xc < -86.5) && (yc >  3.45283*xc+ 336.57)) on_deck=false; /* 8-9 */
     if ((xc >-131.0) && (xc < -91.8) && (yc >  0.07398*xc+  26.39)) on_deck=false; /* 9-12 */
     if ((xc >-132.3) && (xc <-131.0) && (yc >  7.76923*xc+1034.47)) on_deck=false; /* 12-13 */
-    if ((xc >-132.3) && (xc <-127.7) && (yc < -6.21739*xc+ 829.16)) on_deck=false; /* 13-14 */
+    /* The constant was +829.16, a sign error in 6.6 - 6.21739*132.3. It made the
+       last 4.6 meters of the deck a hole that aircraft fell through. */
+    if ((xc >-132.3) && (xc <-127.7) && (yc < -6.21739*xc- 815.96)) on_deck=false; /* 13-14 */
     if ((xc >-127.7) && (xc <-114.7) && (yc <  0.10769*xc-   8.25)) on_deck=false; /* 14-15 */
     if ((xc >-114.7) && (xc <-110.0) && (yc < -1.08511*xc- 145.06)) on_deck=false; /* 15-16 */
     if ((xc >-110.0) && (xc < -80.1) && (yc < -0.10368*xc  -37.10)) on_deck=false; /* 16-10 */
@@ -959,8 +961,11 @@ void LSO_comms()
      AOA_err   += SQR(desired_ldg_AOA-pitch*180/PI);
      roll_err  += SQR(roll*180/PI);
      /* Low-pass filtered AoA */
-     if (ticks_8h-AoA_sample_time > 100)
+     if (ticks_8h-AoA_sample_time > 100) {
        average_AoA = 0.95 * average_AoA + 0.05 * pitch*180/PI;
+       /* Without this, it was filtered each frame and depended on the frame rate */
+       AoA_sample_time = ticks_8h;
+     }
 
      /*
        setcolor(YELLOW);
@@ -1122,7 +1127,7 @@ void LSO_comms()
         /* "come left" and "come right" samples are not used */
 
         case 1:
-               if (fabs(ils_specs.y > 1)) {
+               if (fabs(ils_specs.y) > 1) { /* The "1" was inside of fabs(): only true to the left */
                   if (ils_specs.y > 0) {
                      set_message("You're lined up left",2,YELLOW);
                      play_rdo_wav(LEFT_WAV, 255, 128, LSOSPEED);

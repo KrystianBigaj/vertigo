@@ -47,7 +47,8 @@ for (i=0; i<nrocketengines; i++){
 	/* Vector-controls */
 	if (rcs_control){
 		float styrke=500; // Newton
-		waccleft  -= (element[elevatorid].front.liftcenter-cg.z) *styrke*elevator/iy;
+		/* The arm for pitch is along x, as for yaw. It was measured from cg.z. */
+		waccleft  -= (element[elevatorid].front.liftcenter-cg.x) *styrke*elevator/iy;
 		wacctop   -= (element[rudderid].front.liftcenter-cg.x)   *styrke*rudder/iz;
 		waccfront += (element[stbaileronid].left.liftcenter-cg.y)*styrke*aileron/ix;
 	}

@@ -1089,7 +1089,9 @@ void findaccel()
       /* if(calcnumber==(ncalcperframe-1)){  */
 
       /*} */
-      if (fabs(sidespeed>1e-9)){
+      /* fabs(sidespeed>1e-9) was only true for a slide to one side, so the wheels
+         behaved differently to the left and to the right */
+      if (fabs(sidespeed)>1e-9){
          whl_frc_left *= 0.5/(1+fabs(testsidespeed/sidespeed));
          /* 0.5 Is a damping factor - analogous to the elastic properties */
          }
@@ -1520,12 +1522,9 @@ void findaccel()
     bullet[id].velocity=vplus(bullet[id].velocity,v);
     bullet[id].mass=gun[i].projectile_mass;
     bullet[id].active=true;
-    if ( gun[i].tracer_freq > 0) {
-       if ( (gun[i].nrounds+i) % gun[i].tracer_freq == 0 )
-          bullet[id].tracer = true;
-    }
-    else
-       bullet[id].tracer = false;
+    /* The slot may still hold the value of an earlier round, so always set it */
+    bullet[id].tracer = gun[i].tracer_freq > 0 &&
+                        (gun[i].nrounds+i) % gun[i].tracer_freq == 0;
     bullet[id].starttime = elapsed_time;
     }
    }

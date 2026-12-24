@@ -254,7 +254,9 @@
       float sinvect   = sin(jengine[i].vectorpos*PI/180);
 
       /* Make engine less efficient when vectoring */
-      thrust = 0.85*thrust + 0.15*cosvect;
+      /* cosvect alone, as it was, is at most 0.15 Newton. So the thrust was reduced
+         by 15 percent all the time, also when flying straight ahead. */
+      thrust = 0.85*thrust + 0.15*thrust*cosvect;
 
       accfront += cosvect*thrust/totmass;
       acctop   += gndeffect*sinvect*thrust/totmass;
