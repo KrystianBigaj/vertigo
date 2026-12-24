@@ -1,0 +1,18 @@
+# Build output
+*.o
+*.bak
+/VERTIGO/vertigo.exe
+/VERTIGO/vertigo
+/VERTIGO/Xvertigo
+/VERTIGO/OBJECTS/objwrite
+/VERTIGO/OBJECTS/objwrite.exe
+/VERTIGO/vertigo-*/
+/VERTIGO/vertigo-*.tgz
+
+# Written by the game at runtime
+/VERTIGO/ver_cfg.gcc
+/VERTIGO/ver_cfg.lnx
+/VERTIGO/fdata*.log
+
+# DPMI host shipped with the original sources (overrides a global *.exe rule)
+!/VERTIGO/CWSDPMI.EXE

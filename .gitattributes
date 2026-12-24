@@ -1,0 +1,3 @@
+# Original 1996-2002 sources mix CRLF and LF, sometimes within one file.
+# Store every file byte for byte, whatever core.autocrlf is set to.
+* -text
