@@ -406,6 +406,7 @@ extern cartvektor vplus(cartvektor a, cartvektor b);
 extern cartvektor vminus(cartvektor a, cartvektor b);
 extern cartvektor svmult(float a, cartvektor b);
 extern float degtorad(float v);
+extern void add_step(float *sum, float *rest, float step);
 
 #ifdef MATRIX
   /* 3D geometry by matrices - not used, just for demo */

@@ -145,6 +145,7 @@ float cl(float alpha, float sf, float curv, float slat)
 /* alpha is given in degrees */
 {
  float cl,cl2,astall;
+ bool  head_on=(alpha==0);
 
  cl      = (alpha+curv)/10;             /* Linear regime with curvature corr. */
  cl     /= (1+1/sf);                    /* Correction for aspect ratio */
@@ -159,7 +160,12 @@ float cl(float alpha, float sf, float curv, float slat)
  cl2    /= (1+1/sf);
  astall  = (15-curv/2)*(1+1.33/(sf+0.33));
  cl2    /= (1+SQR(SQR(alpha/astall)));
- cl     += cl2;
+
+ /* This part is not quite zero at small angles: it has one sign to the left and the
+    other to the right. Exactly 0 was counted as one of the sides, so a fin gave a
+    side force in a perfectly straight flow. It made the F-14 roll slowly to one side
+    with the stick centered, as arccos() rounds all yaw below 0.02 degrees to 0. */
+ if (!head_on) cl += cl2;
  return(cl);
 }
 
@@ -354,10 +360,11 @@ void motion()
  cartvektor nyfront,nyleft,nytop,top0,top1;
  float nyazi,nynosealt,nyroll;
  float norm;
+ static float rest_x, rest_y, rest_z;
 
- x += v.x*dt;
- y += v.y*dt;
- z += v.z*dt;
+ add_step(&x, &rest_x, v.x*dt);
+ add_step(&y, &rest_y, v.y*dt);
+ add_step(&z, &rest_z, v.z*dt);
 
  /* drejning af fly delt op i tre komponenter */
  /* Metode (maaske) forkert, men nogenlunde OK for smaa vinkler? */

@@ -23,6 +23,7 @@ cartvektor vminus(cartvektor a, cartvektor b);
 cartvektor vkryds(cartvektor a, cartvektor b);
 cartvektor svmult(float a, cartvektor b);
 extern int sgn(float x);
+extern void add_step(float *sum, float *rest, float step);
 #include "mymath.h"
 
 /* In GRAPHICS.C */
@@ -192,12 +193,14 @@ void update_carrier()
  extern float joytid;
  extern float carr_init_tid;
 
+ static float rest_x, rest_y;
+
  cartvektor top0, left0;
 
  float tid=carr_init_tid+(lasttick+nframes*joytid)/(float)tickspersec;
 
- carrier_pos.x += carrier_vel.x * dt;
- carrier_pos.y += carrier_vel.y * dt;
+ add_step(&carrier_pos.x, &rest_x, carrier_vel.x * dt);
+ add_step(&carrier_pos.y, &rest_y, carrier_vel.y * dt);
  waypointlst[carr_wpt_id].pos.x=carrier_pos.x;
  waypointlst[carr_wpt_id].pos.y=carrier_pos.y;
  waypointlst[carr_wpt_id].pos.z=carrier_pos.z;

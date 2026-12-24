@@ -98,6 +98,23 @@ cartvektor svmult(float a, cartvektor b)
 }
 
 
+void add_step(float *sum, float *rest, float step)
+/* Adds a small step to a large number without losing the part of the step that
+   does not fit into a float. That part is kept in rest, for the next step.
+
+   At 50 km from the origin, the smallest change of a position is 4 mm. A carrier
+   at slow speed moves about 2 mm in one iteration, which was rounded to 0 or to
+   4 mm. So the ship and the aircraft parked on it moved at different speeds. */
+{
+ float old=*sum;
+
+ step += *rest;
+ *sum  = old + step;
+ *rest = step - (*sum - old);
+}
+
+
+
 #include "mymath.h"
 
 /* Returns the scalar (or dot) product of vectors a and b */

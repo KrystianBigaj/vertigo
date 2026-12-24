@@ -298,7 +298,7 @@
  gear[3].length=0.85;
  gear[3].stroke=0.1;
  gear[3].strokepos=0.0;
- gear[3].damping=0.15; /* 0.01 */
+ gear[3].damping=0.10; /* As gear[2], the same wheel on the other wing. Was 0.15. */
  gear[3].down=1;
  gear[3].downrate=0.3;
  gear[3].steergain=1;
@@ -309,7 +309,7 @@
  gear[3].steer=0;
  gear[3].wheel_radius=0.18;
  gear[3].wheel_omega=0;
- gear[3].wheel_moment=0.5*2*SQR(gear[3].wheel_radius);
+ gear[3].wheel_moment=0.5*2*SQR(0.66*gear[3].wheel_radius);
  gear[3].skid=false;
 
  /* Naese hardpt */
