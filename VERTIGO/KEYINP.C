@@ -92,6 +92,9 @@ void keyinput() // Keyboard input. Only to be called if buffer is not empty
 		
 
     main_menu_cgui(false);
+#ifdef _WIN32
+    set_flight_input(1, mouse_active);
+#endif
 
     if (poly_plane_id[current_model]!=F14)
       on_catapult=0;
@@ -141,13 +144,21 @@ void keyinput() // Keyboard input. Only to be called if buffer is not empty
 					store_mouse_y = mouse_y;
 			}
       // Read joystick in waiting loop in order to keep FLCS FCLK awake
+#ifdef _WIN32
+      set_flight_input(0, 0);
+#endif
       while(!keypressed())
-#ifndef LINUX
+#ifdef _WIN32
+      flip();
+#elif !defined(LINUX)
       readjoy (s,joymask);
 #else 
       yield_timeslice();
 #endif
       readkey();
+#ifdef _WIN32
+      set_flight_input(1, mouse_active);
+#endif
       flip();
 			if (mouse_active) {
         position_mouse(store_mouse_x, store_mouse_y);

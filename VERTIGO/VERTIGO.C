@@ -21,7 +21,7 @@
 
 #include <stdio.h>
 #include <math.h>
-#ifndef LINUX
+#if !defined(LINUX) && !defined(_WIN32)
 #  include <bios.h>
 #else
 #  include <string.h>
@@ -46,7 +46,7 @@
 #  include "cgui/cgmenus.h"
 #endif
 
-#ifndef LINUX
+#if !defined(LINUX) && !defined(_WIN32)
 #  include <pc.h>
 #endif
 #define  rnd(a)        random() % (int) a
@@ -214,6 +214,8 @@ int   xpixels,ypixels,xcenter,ycenter;
 float xpixperrad,ypixperrad,xscl,yscl;
 int   scrndiag;
 float scrnwidth,scrnheight,viewdist,cos_diag;
+float xmargin=0,ymargin=0; /* Outside view beyond the edges of the instrument screen, in pixels */
+float xwide=1,ywide=1;     /* Size of outside view relative to the instrument screen */
 bool many_colors=true;
 short colortable[16][16];
 int refresh_palette = 0;
@@ -421,6 +423,7 @@ void report_wind();
 void init_targets();
 void fill_fuel_tanks();
 void setup_cockpit_panning();
+void update_view_margins(void);
 void close_log();
 void write_log();
 void keyinput();
@@ -437,6 +440,8 @@ void warningmessage(char *text)
 {
  #ifdef MGUI
  mgwarning(text);
+#elif defined(_WIN32)
+ allegro_message("%s", text);
 #else
  printf(text);
  printf("\n\r");
@@ -449,11 +454,29 @@ void errormessage(char *text)
 {
  #ifdef MGUI
  mgerror(text);
+#elif defined(_WIN32)
+ allegro_message("%s", text);
+ errorexit(1);
 #else
  printf(text);
  printf("\n\r");
  errorexit(1);
 #endif
+}
+
+
+
+void update_view_margins(void)
+/* The window may be wider than the 4:3 screen, and the player may resize it */
+{
+ xmargin=screen_margin_x();
+ ymargin=screen_margin_y();
+ xwide=1+2*xmargin/xpixels;
+ ywide=1+2*ymargin/ypixels;
+
+ /* retningsvektor prik synsvektor > cos_diag hvis synlig */
+ cos_diag=viewdist/sqrt(SQR(xwide*0.8*scrndiag*2.54/(2.0*100.0))+
+                        SQR(ywide*0.6*scrndiag*2.54/(2.0*100.0))+SQR(viewdist));
 }
 
 
@@ -469,8 +492,7 @@ void set_view_geometry()
  ycenter=ypixels/2;
  xscl= (float) xpixels/640;
  yscl= (float) ypixels/480; /* Skalering relativt til 640*480 */
- /* retningsvektor prik synsvektor > cos_diag hvis synlig */
- cos_diag=viewdist/sqrt(SQR(scrndiag*2.54/(2.0*100.0))+SQR(viewdist));
+ update_view_margins();
 }
 
 
@@ -560,7 +582,7 @@ int setup_graph()
 
 void check_equip()
 {
-#ifndef LINUX
+#if !defined(LINUX) && !defined(_WIN32)
 
  #define CO_PROCESSOR_MASK 0x0002
 
@@ -620,7 +642,7 @@ void check_equip()
 
 
 
-void update_clock()
+void update_clock(void)
 {
  ticks_8h++;
 }
@@ -638,21 +660,44 @@ void init_mouse()
 
 
 
+/* object3D as stored in the file, written by a program with 32 bit pointers */
+typedef struct {
+   int           nvertices;
+   int           nfacets;
+   unsigned int  unused_pointers[2];
+   float         max_draw_dist;
+   float         always_draw_dist;
+   int           nctrl_srf;
+   ctrl_srf      ctrl_surface[maxnctrlsrf];
+   coltriple     colarr[16];
+   } file_object3D;
+
+
+
 void load_objects()
 {
  FILE *fp;
  int i;
+ static file_object3D file_object[maxnobjects];
 
 
  if(!(fp=fopen("objects/objects.dat","rb"))) {
           errormessage("Cannot read OBJECTS/OBJECTS.DAT");
        }
 
- if(fread(&object,sizeof(object3D)*maxnobjects,1,fp)!=1)
+ if(fread(file_object,sizeof(file_object),1,fp)!=1)
       errormessage("Error while reading objects.");
 
  for (i=0; i<maxnobjects; i++) {
      int j, nfacets;
+
+     object[i].nvertices        = file_object[i].nvertices;
+     object[i].nfacets          = file_object[i].nfacets;
+     object[i].max_draw_dist    = file_object[i].max_draw_dist;
+     object[i].always_draw_dist = file_object[i].always_draw_dist;
+     object[i].nctrl_srf        = file_object[i].nctrl_srf;
+     memcpy(object[i].ctrl_surface, file_object[i].ctrl_surface, sizeof(object[i].ctrl_surface));
+     memcpy(object[i].colarr,       file_object[i].colarr,       sizeof(object[i].colarr));
 
      nfacets=object[i].nfacets;
 
@@ -806,8 +851,12 @@ printf("%s missing, so we start configuring.\n", cnf_file);
 #ifndef LINUX
  analog_status=readjoy(s,joymask);
 #endif
- if (analog_status & 3)
+ if (analog_status & 3) {
     stick_type=0;
+#ifdef _WIN32
+    mouse_active=true; /* There is always a mouse */
+#endif
+ }
  if (analog_status & 4)
     rudder_type=0;
  if (analog_status & 8) {
@@ -958,14 +1007,11 @@ printf("%s missing, so we start configuring.\n", cnf_file);
  clock_set_name( 6,"draw_poly_plane   - fptq");
  clock_set_name( 7,"map_to_poly_queue - fptq");
  clock_set_name( 8,"draw_object       - fptq");
- clock_set_name( 9,"fptq:calc_line_project");
- clock_set_name(10,"fptq:calc_frame_line");
- clock_set_name(11,"fptq:3D-transform");
- clock_set_name(12,"fptq:Place lines");
  clock_set_name(13,"HUD");
  clock_set_name(14,"Instruments");
 #endif
 
+#ifndef _WIN32 /* The clock does not stop while the joystick is read */
  if (joystick_active) { /* Joystick */
     /* Find ud af, hvor lang tid det tager at laese joystick */
     /* Er korrektion ordentligt maskin-uafhaengig? */
@@ -974,7 +1020,9 @@ printf("%s missing, so we start configuring.\n", cnf_file);
     /* joytid=2.0*(float)ticks_8h/1145.0; */ /* tweaket manuelt */
     joytid=ticks_8h/(float)tickspersec;
  }
- else joytid=0;
+ else
+#endif
+ joytid=0;
  ticks_8h=100; /* To avoid zero time step on first iteration */
 
  return 0;
@@ -1019,8 +1067,10 @@ void finish()
  else {  /* mouse */
 		textprintf(screen, font, 0, 11*text_height(font), makecol(255,0,0), "Press mouse button #1 or a key to exit");
   do {
+	Pause(20);
   } while(mouse_b);
   do {
+	Pause(20);
   } while(!keypressed() && !(mouse_b));
  }
  if (keypressed())
@@ -1064,12 +1114,25 @@ void Pause(int msec)
  if (msec_running==true)
      rest(msec);
  else
-  #ifndef LINUX
+  #ifdef _WIN32
+     rest(msec);
+  #elif !defined(LINUX)
      delay(msec);
   #else
      usleep(msec*1000L);
   #endif
 }
+
+
+
+#ifdef _WIN32
+void close_window(void)
+/* The player closes the window */
+{
+ save_config();
+ errorexit(0);
+}
+#endif
 
 
 
@@ -1411,9 +1474,20 @@ int main(int argc, char *argv[])
 
  for (i=1; i<argc; i++) {
    if (!strcmp(argv[i],"-nosound")) set_nosound();
+#ifdef _WIN32
+   if (!strcmp(argv[i],"-fullscreen")) set_fullscreen(1);
+#endif
  }
 
- init();
+#ifdef _WIN32
+ set_window_close_hook(close_window);
+#endif
+
+ if (init() != 0) return(1);
+
+#ifdef _WIN32
+ set_flight_input(1, mouse_active);
+#endif
 
  analoginput();
  engine_sound(true);
@@ -1421,7 +1495,11 @@ int main(int argc, char *argv[])
  findangles();
  while (crash == false)
  {
-  unsigned long int nowtick=ticks_8h;
+  unsigned long int nowtick;
+
+  /* Wait for the clock if the time step would be zero */
+  while (ticks_8h-starttick-pausetick == lasttick) Pause(1);
+  nowtick=ticks_8h;
 
   dtperframe  = (nowtick-starttick-pausetick-lasttick)/(float)tickspersec;
   dtperframe += joytid/tickspersec;
@@ -1517,6 +1595,9 @@ int main(int argc, char *argv[])
    }
 
  } // endwhile !crash
+#ifdef _WIN32
+ set_flight_input(0, 0);
+#endif
  engine_sound(false);
  if (ab_burning)
         ab_sound(false);

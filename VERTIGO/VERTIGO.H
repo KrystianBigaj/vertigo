@@ -346,17 +346,11 @@ typedef struct {
    short color;
    int   fill;
    int   nedges;
-   int   scr_coords[maxnedges*4]; /* How many is needed in worst case? */
+   float scr_coords[(maxnedges+1)*2]; /* Cutting by one plane adds one vertex */
    float dist;
    } poly_scrcoord;
 
-typedef struct {
-   /* x,y contains projected coordinates. z contains status */
-   cartvektor    first;
-   cartvektor    last;
-   } linecoord;
-
-#define max_poly_queue_length 2000
+#define max_poly_queue_length 4000
 
 
 

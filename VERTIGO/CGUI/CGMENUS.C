@@ -81,6 +81,8 @@ static char  calib_msg[128];
 static int   calib_phase;
 static bool  cancel_calibrate, continue_calibrate;
 static bool  test_calib;
+static int   old_calib[5];
+static float old_gain[3];
 
 static int idbtn_calib;
 
@@ -367,7 +369,7 @@ void joyupdate(void *data) {
              if (rudder_type==1)
 	             sprintf(str,"Move stick to upper left and push left pedal, then press [Fire] or [Continue]");
              else
-	             sprintf(str,"Move stick to upper left, then press ");
+	             sprintf(str,"Move stick to upper left, then press [Fire] or [Continue]");
              strcpy(calib_msg, str);
              calib_phase++;
              break;
@@ -506,15 +508,15 @@ void joyupdate(void *data) {
   }
 
   if (cancel_calibrate) {
-      throttle_idle=0;
-      throttle_mil=0;
-      hatup=0;
-      hatdown=0;
-      hatleft=0;
-      hatright=0;
-      joyxzero=0;
-      joyyzero=0;
-      joy2xzero=0;
+      /* Back to what it was */
+      joyxzero      = old_calib[0];
+      joyyzero      = old_calib[1];
+      joy2xzero     = old_calib[2];
+      throttle_idle = old_calib[3];
+      throttle_mil  = old_calib[4];
+      joyxgain      = old_gain[0];
+      joyygain      = old_gain[1];
+      joy2xgain     = old_gain[2];
    }
 
   if (calib_phase < 31 && !cancel_calibrate)
@@ -564,6 +566,15 @@ void calibrate_window(void *data) {
   continue_calibrate=false;
   test_calib = false;
 
+  old_calib[0] = joyxzero;
+  old_calib[1] = joyyzero;
+  old_calib[2] = joy2xzero;
+  old_calib[3] = throttle_idle;
+  old_calib[4] = throttle_mil;
+  old_gain[0]  = joyxgain;
+  old_gain[1]  = joyygain;
+  old_gain[2]  = joy2xgain;
+
   GenEvent(joyupdate, &st_data, 50, 0);
 }
 
@@ -605,7 +616,7 @@ static void close_controls_setup(void *data) {
 
 
 
-void stickRB_handler()
+void stickRB_handler(void *data)
 {
   if (sticksel==0)
     Activate(idbtn_calib);
@@ -664,7 +675,7 @@ void controls_setup_window(void *data) {
   AddTag(DOWNLEFT, "");
   idbtn_calib = AddButton(DOWNLEFT, "Calibrate joystick", calibrate_window, NULL);
   AddTag(DOWNLEFT, "");
-  stickRB_handler();
+  stickRB_handler(NULL);
 
   StartContainer(DOWNLEFT, ADAPTIVE, "Response type", CT_BORDER);
   if (ctrlexpo) sel_ctrlexpo=0; 
@@ -713,7 +724,7 @@ static void close_sound_setup(void *data) {
 }
 
 void sound_setup_window(void *data) {
-	int id1;
+	int id1 = 0;
 
 	talk_vol = talk_volume;
 	engine_vol = engine_volume;
@@ -971,9 +982,13 @@ StartContainer(DOWNLEFT, ADAPTIVE, "", CT_BORDER);
   AddTag(DOWNLEFT,"Source distributed under");
   AddTag(DOWNLEFT,"GNU General Public License");
   AddTag(DOWNLEFT,"");
+#ifdef _WIN32
+  AddTag(DOWNLEFT,"Windows / OpenGL port, 2026");
+#else
   AddTag(DOWNLEFT,"Built using the libraries:");
   AddTag(DOWNLEFT,"Allegro by Shawn Hargreaves");
   AddTag(DOWNLEFT,"CGUI by Christer Sandberg");
+#endif
   AddTag(DOWNLEFT,"See the manual for more credits");
 
 EndContainer();

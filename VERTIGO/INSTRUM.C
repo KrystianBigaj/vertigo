@@ -102,7 +102,7 @@ void show_RPM(int xcorn, int ycorn)
  float vin = RPM_vin(pengine[0].rpm*pengine[0].reduct_gear,0,3500);
  float cosv= cos(vin);
  float sinv= sin(vin);
- int corners[8];
+ float corners[8];
  float xscale = xscl * INST_SCALE;
  float yscale = yscl * INST_SCALE;
  const float lang   = 45.0;
@@ -132,7 +132,7 @@ void show_MAN(int xcorn, int ycorn)
  float vin = MAN_vin(pengine[0].mani_press,pengine[0].mani_min , 7*PI/8, pengine[0].mani_max , 2*PI+6*PI/8);
  float cosv= cos(vin);
  float sinv= sin(vin);
- int corners[8];
+ float corners[8];
  float xscale = xscl * INST_SCALE;
  float yscale = yscl * INST_SCALE;
  const float lang   = 45.0;
@@ -161,7 +161,7 @@ void show_IAS(int xcorn, int ycorn)
 {
  float ias = tas / sqrt(1.225/atmospheric_density(z));
  float vin, sinv, cosv;
- int corners[8];
+ float corners[8];
  float xscale = xscl * INST_SCALE;
  float yscale = yscl * INST_SCALE;
  const float lang   = 45.0;
@@ -196,7 +196,7 @@ void show_IAS(int xcorn, int ycorn)
 
 void show_TURN(int xcorn, int ycorn)
 {
- int corners[8];
+ float corners[8];
  float cosv,sinv;
  const float lang   =-35.0;
  const float bred   =  2.0;
@@ -268,7 +268,7 @@ void show_ALT(int xcorn, int ycorn)
  int   feet1000;
  float vin, cosv, sinv;
  int charx, chary;
- int corners[8];
+ float corners[8];
  const float lang   = 45.0;
  const float indre  = 15.0;
  const float bred   =  2.0;
@@ -315,7 +315,7 @@ void show_VVI(int xcorn, int ycorn)
  float yscale = yscl*INST_SCALE;
  float ftmin = 60 * v.z / 0.3048;
  float vin, cosv, sinv;
- int corners[8];
+ float corners[8];
  const float lang   = 45.0;
  const float bred   =  2.0;
 
@@ -423,7 +423,7 @@ void show_ACC(int xcorn, int ycorn)
  float vin = ACC_vin(gpull, -5, 10);
  float cosv= cos(vin);
  float sinv= sin(vin);
- int corners[8];
+ float corners[8];
  const float lang   = 45.0;
  const float bred   =  2.0;
 
@@ -503,9 +503,9 @@ void show_HOR(int xcorn, int ycorn)
  float cos_roll     = cos(roll);
  float sin_roll     = sin(roll);
  int i;
- int corners[8];
+ float corners[8];
  int charx, chary;
- char text[4];
+ char text[16];
 
  show_HOR_dial(xcorn,ycorn);
 
@@ -623,7 +623,7 @@ void show_TANK(int xcorn, int ycorn)
  float vin = TANK_vin(fuelrat,0);
  float cosv= cos(vin);
  float sinv= sin(vin);
- int corners[8];
+ float corners[8];
  float xscale = xscl * INST_SCALE;
  float yscale = yscl * INST_SCALE;
  const float lang   = 28.0;
@@ -671,7 +671,7 @@ void show_FFLW(int xcorn, int ycorn)
  float vin = FFLW_vin(total_fuel_flow*3600.0/3.705, instrum.max_fuel_flow, 5.5*PI/8, 2*PI+2.5*PI/8);
  float cosv= cos(vin);
  float sinv= sin(vin);
- int corners[8];
+ float corners[8];
  float xscale = xscl * INST_SCALE;
  float yscale = yscl * INST_SCALE;
  const float lang   = 45.0;

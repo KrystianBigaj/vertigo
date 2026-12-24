@@ -679,7 +679,7 @@ void gun_lcos()
           rngarc= 90-rngarc;
           if (rngarc < 0)
              rngarc += 360;
-          arc(active_page, scrpos.x, scrpos.y, rngarc, 90, 8*xscl, LIGHTGREEN);
+          arc(active_page, scrpos.x, scrpos.y, ftofix(rngarc*256/360), ftofix(64), 8*xscl, LIGHTGREEN);
        }
      }
    }

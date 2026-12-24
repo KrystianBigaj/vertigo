@@ -1,0 +1,26 @@
+#include <winver.h>
+
+1 ICON "../HARRIER.ICO"
+
+VS_VERSION_INFO VERSIONINFO
+FILEVERSION     0,26,0,0
+PRODUCTVERSION  0,26,0,0
+FILEOS          VOS_NT_WINDOWS32
+FILETYPE        VFT_APP
+BEGIN
+  BLOCK "StringFileInfo"
+  BEGIN
+    BLOCK "040904B0"
+    BEGIN
+      VALUE "FileDescription", "Vertigo flight simulator"
+      VALUE "FileVersion",     "0.26"
+      VALUE "LegalCopyright",  "Copyright (C) 1998-2002 Anton Norup Soerensen. GNU GPL v2."
+      VALUE "ProductName",     "Vertigo"
+      VALUE "ProductVersion",  "0.26"
+    END
+  END
+  BLOCK "VarFileInfo"
+  BEGIN
+    VALUE "Translation", 0x409, 1200
+  END
+END

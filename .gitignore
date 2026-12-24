@@ -1,6 +1,9 @@
 # Build output
 *.o
 *.bak
+/build/
+.vs/
+*.user
 /VERTIGO/vertigo.exe
 /VERTIGO/vertigo
 /VERTIGO/Xvertigo

@@ -795,7 +795,7 @@ void show_ldg_stats()
  extern short npropengines;
 
  char report[MESSAGE_NAMELEN];
- char to_scramble[6];
+ char to_scramble[16];
  char scrambled[]="ACAB";
  float score=5.0;
 
@@ -1253,7 +1253,7 @@ void LSO_comms()
                break;
 
 
-        default:
+        default: ;
         }
 
 
@@ -1430,7 +1430,7 @@ void update_catapults()
            }
            break;
 
-   default:
+   default: ;
   }
  }
 }

@@ -2,7 +2,7 @@
 #include <string.h>
 #include <stdio.h>
 #include <stdlib.h>
-#ifndef LINUX
+#if !defined(LINUX) && !defined(_WIN32)
 #  include <conio.h>
 #endif
 #include "bool.h"

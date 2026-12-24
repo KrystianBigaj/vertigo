@@ -1,5 +1,5 @@
 #include <math.h>
-#ifndef LINUX
+#if !defined(LINUX) && !defined(_WIN32)
 #  include <conio.h>
 #else
 #  include <stdio.h>
@@ -31,6 +31,7 @@ extern int   xpixels,ypixels,xcenter,ycenter;
 extern poly_scrcoord poly_queue[max_poly_queue_length];
 extern int poly_queue_length;
 extern float scrnwidth,scrnheight,viewdist;
+extern float xmargin,ymargin,xwide,ywide;
 extern cartvektor viewfront,viewleft,viewtop;
 extern int horizon_color;
 extern bool many_colors;
@@ -232,306 +233,105 @@ void update_sweep_graphics()
 
 
 
-linecoord local_calc_line_project(cartvektor p1, cartvektor p2)
-/* Calculate projected screen coordinates of end points of a 3D-line */
+static int project_polygon(const cartvektor *coord3d, int nedges, float near_dist, float *scr_coords)
+/* Projects a polygon onto the screen. Vertices are relative to the observer. */
+/* The part closer than near_dist, or behind the observer, is cut away. */
+/* Returns the number of vertices, 0 if nothing is visible */
 {
- cartvektor xyz1,xyz2,flt1,flt2;
- float sx1=0,sy1=0,sx2=0,sy2=0,status1=0,status2=0;
+ cartvektor flt[maxnedges];
+ int   j, npts = 0;
+ int   nleft = 0, nright = 0, nabove = 0, nbelow = 0;
  float xpixpermeter=xpixels/scrnwidth;
  float ypixpermeter=ypixels/scrnheight;
- float ay,by,az,bz;
- linecoord result;
 
- xyz1.x=p1.x;
- xyz1.y=p1.y;
- xyz1.z=p1.z;
- xyz2.x=p2.x;
- xyz2.y=p2.y;
- xyz2.z=p2.z;
+ /* Representation in front,left,top coordinates */
+ for (j=0; j<nedges; j++) {
+     flt[j].x=VPRIK(coord3d[j],viewfront);
+     flt[j].y=VPRIK(coord3d[j],viewleft);
+     flt[j].z=VPRIK(coord3d[j],viewtop);
+ }
 
- /* Representation in top,front,left coordinates */
- flt1.x=VPRIK(xyz1,viewfront);
- flt1.y=VPRIK(xyz1,viewleft);
- flt1.z=VPRIK(xyz1,viewtop);
- flt2.x=VPRIK(xyz2,viewfront);
- flt2.y=VPRIK(xyz2,viewleft);
- flt2.z=VPRIK(xyz2,viewtop);
+ for (j=0; j<nedges; j++) {
+     cartvektor pts[2];
+     cartvektor a=flt[j];
+     cartvektor b=flt[(j+1) % nedges];
+     int k, n=0;
 
- /* Statis= 0 if point is on screen */
- /* Status=-3 if one point behind observer */
- /* Status=-2 if both points behind observer */
+     if (a.x >= near_dist) pts[n++]=a;
+     if ((a.x >= near_dist) != (b.x >= near_dist)) {
+        /* Start from the visible end, so that neighbour polygons get the same point */
+        cartvektor vis=a, hid=b;
+        if (b.x >= near_dist) { vis=b; hid=a; }
+        pts[n]=vplus(vis,svmult((vis.x-near_dist)/(vis.x-hid.x),vminus(hid,vis)));
+        pts[n].x=near_dist;
+        n++;
+     }
+     for (k=0; k<n; k++) {
+         float sx=xcenter-(pts[k].y*viewdist/pts[k].x)*xpixpermeter;
+         float sy=ycenter-(pts[k].z*viewdist/pts[k].x)*ypixpermeter;
 
- if (flt1.x<=0) status1=-3;
+         if (sx < -xmargin)        nleft++;
+         if (sx > xpixels+xmargin) nright++;
+         if (sy < -ymargin)        nabove++;
+         if (sy > ypixels+ymargin) nbelow++;
+         scr_coords[npts*2]  =sx;
+         scr_coords[npts*2+1]=sy;
+         npts++;
+     }
+ }
 
- if (flt2.x<=0) status2=-3;
-
- if (flt1.x<=0 && flt2.x<=0)
-    status1=status2=-2;
- else {
-       sx1=xcenter-(flt1.y*viewdist/flt1.x)*xpixpermeter;
-       sy1=ycenter-(flt1.z*viewdist/flt1.x)*ypixpermeter;
-
-       sx2=xcenter-(flt2.y*viewdist/flt2.x)*xpixpermeter;
-       sy2=ycenter-(flt2.z*viewdist/flt2.x)*ypixpermeter;
-
-       /* If one point is behind screen then interpolate onto screen */
-       if (flt1.x <= 0 || flt2.x <= 0) {
-	       float y_scr,z_scr;
-
-	       /* Express line as y=ay*x+by and z=az*x+bz */
-	       if (flt2.x==flt1.x)
-           flt2.x+=0.1; /* Avoid div. by 0 */
-	       ay=(flt2.y-flt1.y)/(flt2.x-flt1.x);
-	       by=flt1.y-ay*flt1.x;
-	       az=(flt2.z-flt1.z)/(flt2.x-flt1.x);
-	       bz=flt1.z-az*flt1.x;
-
-	       /* Find intersection for x=viewdist */
-	       y_scr=ay*viewdist+by;
-	       z_scr=az*viewdist+bz;
-
-	       /* Replace coordinates */
-          if (flt1.x < flt2.x) {
-	          sx1=xcenter-y_scr*xpixpermeter;
-	          sy1=ycenter-z_scr*ypixpermeter;
-          }
-	       else {
-	          sx2=xcenter-y_scr*xpixpermeter;
-	          sy2=ycenter-z_scr*ypixpermeter;
-          }
-       }
- } /* endelse */
-
- result.first.x=sx1;
- result.first.y=sy1;
- result.first.z=status1;
- result.last.x =sx2;
- result.last.y =sy2;
- result.last.z =status2;
-
- /* Contains coordinates except when result.first.z=result.last.z=-2 */
- return(result);
+ if (npts < 3 || nleft==npts || nright==npts || nabove==npts || nbelow==npts) return(0);
+ return(npts);
 }
 
 
 
-linecoord calc_line_project(cartvektor p1, cartvektor p2)
-/* Calculate projected screen coordinates of end points of a 3D-line */
+static void shade_and_queue(poly_scrcoord *poly_result, float light)
 {
- cartvektor xyz1,xyz2,flt1,flt2;
- float sx1=0,sy1=0,sx2=0,sy2=0,status1=0,status2=0;
- float xpixpermeter=xpixels/scrnwidth;
- float ypixpermeter=ypixels/scrnheight;
- float ay,by,az,bz;
- linecoord result;
-
- xyz1.x=p1.x-viewx;
- xyz1.y=p1.y-viewy;
- xyz1.z=p1.z-viewz;
- xyz2.x=p2.x-viewx;
- xyz2.y=p2.y-viewy;
- xyz2.z=p2.z-viewz;
-
- /* Representation in top,front,left coordinates */
- flt1.x=VPRIK(xyz1,viewfront);
- flt1.y=VPRIK(xyz1,viewleft);
- flt1.z=VPRIK(xyz1,viewtop);
- flt2.x=VPRIK(xyz2,viewfront);
- flt2.y=VPRIK(xyz2,viewleft);
- flt2.z=VPRIK(xyz2,viewtop);
-
- /* Statis= 0 if point is on screen */
- /* Status=-3 if one point behind observer */
- /* Status=-2 if both points behind observer */
-
- if (flt1.x<viewdist) status1=-3;
-
- if (flt2.x<viewdist) status2=-3;
-
- if (flt1.x<viewdist && flt2.x<viewdist)
-    status1=status2=-2;
+ /* Determine shading of polygon */
+ if (many_colors==false) {
+    poly_result->fill=0;
+    if (light > -0.60) poly_result->fill=1;
+    if (light > -0.40) poly_result->fill=2;
+    if (light >  0.20) poly_result->fill=3;
+    if (light >  0.00) poly_result->fill=4;
+ }
  else {
-       sx1=xcenter-(flt1.y*viewdist/flt1.x)*xpixpermeter;
-       sy1=ycenter-(flt1.z*viewdist/flt1.x)*ypixpermeter;
+  poly_result->fill=(1-light)*8;
+  if (poly_result->fill <  0) poly_result->fill= 0;
+  if (poly_result->fill > 15) poly_result->fill=15;
+ }
 
-       sx2=xcenter-(flt2.y*viewdist/flt2.x)*xpixpermeter;
-       sy2=ycenter-(flt2.z*viewdist/flt2.x)*ypixpermeter;
-
-       /* If one point is behind screen then interpolate onto screen */
-       if (flt1.x < viewdist || flt2.x < viewdist) {
-
-	       float y_scr,z_scr;
-
-	       /* Express line as y=ay*x+by and z=az*x+bz */
-	       if (flt2.x==flt1.x) flt2.x+=0.1; /* Avoid div. by 0 */
-	       ay=(flt2.y-flt1.y)/(flt2.x-flt1.x);
-	       by=flt1.y-ay*flt1.x;
-	       az=(flt2.z-flt1.z)/(flt2.x-flt1.x);
-	       bz=flt1.z-az*flt1.x;
-
-	       /* Find intersection for x=viewdist */
-	       y_scr=ay*viewdist+by;
-	       z_scr=az*viewdist+bz;
-
-	       /* Replace coordinates */
-	       if (flt1.x < viewdist) {
-	          sx1=xcenter-y_scr*xpixpermeter;
-	          sy1=ycenter-z_scr*ypixpermeter;
-          }
-	       else {
-	          sx2=xcenter-y_scr*xpixpermeter;
-	          sy2=ycenter-z_scr*ypixpermeter;
-          }
-       }
- } /* endelse */
-
- result.first.x=sx1;
- result.first.y=sy1;
- result.first.z=status1;
- result.last.x =sx2;
- result.last.y =sy2;
- result.last.z =status2;
-
- /* Contains coordinates except when result.first.z=result.last.z=-2 */
- return(result);
+ /* Add polygon to queue */
+ poly_queue[poly_queue_length]=*poly_result;
+ poly_queue_length++;
 }
 
 
 
-screenlinecoord calc_frame_line(linecoord linec,float xpixels, float ypixels)
-/* Interpolates line-coordinates to edge of screen, if outside */
-/* and returns coordinates */
-/* float xpixels and ypixels parameters seems to be faster than global int's */
+static void queue_visible_polygon(polygon_struct *flade, const cartvektor *coord3d, float near_dist, float light)
+/* Vertices are relative to the observer */
 {
- float ay,by,tx,ty;
- float x1=linec.first.x;
- float y1=linec.first.y;
- float x2=linec.last.x;
- float y2=linec.last.y;
- int   status1=linec.first.z;
- int   status2=linec.last.z;
- int   swap=1;
- int   cross_sgn=0;        /* Sign of point on line crossing (x=*,y=ypixels/2) */
- screenlinecoord line_frame;
+ poly_scrcoord poly_result;         /* Holds info on projected polygon */
+ int j;
 
- /* Determine on what side of x=xpixels/2 the line crosses y=ypixels/2 */
- /* cross_sgn = 0 : No crossing */
- /* cross_sgn =-1 : Left side   */
- /* cross_sgn = 1 : right side  */
- if (status1!=-2 && status2!=-2) {
-      float cross;
+ poly_result.nedges=project_polygon(coord3d,flade->nedges,near_dist,poly_result.scr_coords);
+ if (poly_result.nedges==0) return;
 
-      /* Express line as y=ay*x+by and x=(y-by)/ay */
-      if (x2==x1) x2+=0.1; /* Avoid div. by 0 */
-      if (y2==y1) y2+=0.1; /* Avoid div. by 0 */
-      ay=(y2-y1)/(x2-x1);
-      by=y1-ay*x1;
+ poly_result.color=flade->color;
 
-      /* find x-coordinate of crossing */
-      cross = ( ypixels/2 - by ) / ay;
+ /* Average distance of polygon */
+ poly_result.dist=0;
+ for (j=0; j<flade->nedges; j++) poly_result.dist+=sqrt(VPRIK(coord3d[j],coord3d[j]));
+ poly_result.dist/=flade->nedges;
 
-      if ( (cross < x1 && cross < x2) || ( cross > x1 && cross > x2) ) {
-       /* crossing point is outside end of line points */
-       cross_sgn=0;
-      }
-      else {
-       if ( cross > xpixels/2) cross_sgn=1;
-       else cross_sgn=-1;
-      }
+ shade_and_queue(&poly_result,light);
 
+ /* Draw if queue is full */
+ if (poly_queue_length==max_poly_queue_length) {
+    sort_poly_queue();
+    draw_poly_queue();
  }
-
- if (status1!=-2){
-          if ( (x1<0) || (x1>xpixels) ||
-               (y1<0) || (y1>ypixels) )
-               status1=-1;
-          else status1=0;
- }
-
- if (status2!=-2){
-          if ( (x2<0) || (x2>xpixels) ||
-               (y2<0) || (y2>ypixels) )
-               status2=-1;
-          else status2=0;
- }
-
- /* This only detects a fraction of the lines outside the screen */
- if ((x1 < 0       && x2 < 0      ) ||
-     (x1 > xpixels && x2 > xpixels) ||
-     (y1 < 0       && y2 < 0      ) ||
-     (y1 > ypixels && y2 > ypixels))
-         status1=status2=-2;
- else { /* status1!=-2 */
-      /* Express line as y=ay*x+by and x=(y-by)/ay */
-      if (x2==x1) x2+=0.1; /* Avoid div. by 0 */
-      ay=(y2-y1)/(x2-x1);
-      by=y1-ay*x1;
-
-      /* 'sort' points by X */
-      if (x1 > x2) {
-      tx=x1; ty=y1;
-      x1=x2; y1=y2;
-      x2=tx; y2=ty;
-      swap=-swap;
-      }
-
-      /* Interpolate to left edge, if outside */
-      if (x1 < 0) {
-      x1=0;
-      y1=by;
-      }
-
-      /*interpolate to right edge, if outside */
-      if (x2 > xpixels) {
-      x2=xpixels;
-      y2=ay*xpixels+by;
-      }
-
-      /* 'sort' points by Y */
-      if (y1 > y2) {
-      tx=x1; ty=y1;
-      x1=x2; y1=y2;
-      x2=tx; y2=ty;
-      swap=-swap;
-      }
-
-      /*interpolate to lower edge, if outside */
-      if (y1 < 0) {
-      y1=0;
-      x1=-by/ay;
-      }
-
-      /*interpolate to upper edge, if outside */
-      if (y2 > ypixels) {
-      y2=ypixels;
-      x2=(ypixels-by)/ay;
-      }
-
-      /* Restore order */
-      if (swap < 0) {
-      tx=x1; ty=y1;
-      x1=x2; y1=y2;
-      x2=tx; y2=ty;
-      }
-
- } /* endelse */
-
- if ( (x1>0) && (x1<xpixels) && (y1>0) && (y1<ypixels) ) status1=0;
- if ( (x2>0) && (x2<xpixels) && (y2>0) && (y2<ypixels) ) status2=0;
-
- if ((x1<0) || (y1<0) || (x2<0) || (y2<0) ||
-     (x1>xpixels) || (y1>ypixels) || (x2>xpixels) || (y2>ypixels))
-      status1=status2=-2;
-
- line_frame.first.x      = x1;
- line_frame.first.y      = y1;
- line_frame.last.x       = x2;
- line_frame.last.y       = y2;
- line_frame.first.status = status1;
- line_frame.last.status  = status2;
- line_frame.cross_sgn    = cross_sgn;
-
- return(line_frame);
 }
 
 
@@ -541,13 +341,7 @@ void local_filled_poly_to_queue(polygon_struct *flade, int id, cartvektor pos, f
    lack of precision of floating point representation */
 {
  int j;                             /* Counts through vertices */
- poly_scrcoord poly_result;         /* Holds info on projected polygon */
- bool          drawit = false;      /* Should we draw at all? */
- cartvektor    coord3d[maxnedges];  /* 3D coordinates of vertices */
- bool          lastok  = true;      /* Last point outside screen? */
- int           nokpts = 0;          /* points in projected polygon */
- int           n_crossings = 0;
- int           cross_sgn = 1;
+ cartvektor    coord3d[maxnedges];  /* 3D coordinates of vertices, seen from the pilot */
  bool controls = false;
 
  if (id >= maxnobjects ) {
@@ -555,237 +349,20 @@ void local_filled_poly_to_queue(polygon_struct *flade, int id, cartvektor pos, f
   id -= maxnobjects;
  }
 
- poly_result.color=flade->color;
- poly_result.dist=0;
-
- /* Find 3D-coordinates of vertices and average distance of polygon */
  for (j=0; j<flade->nedges; j++) {
-     int v = flade->edge[j];
-
-     if (!controls)
-        coord3d[j]=rot_to_plane(*(object[id].vertex+v));
-     else
-        coord3d[j]=rot_to_plane(ctrl_vertex[j]);
-
-     poly_result.dist+=sqrt(SQR(coord3d[j].x-pos.x)+SQR(coord3d[j].y-pos.y)+SQR(coord3d[j].z-pos.z));
-
-  /* Now coord3d is relative to aircraft center, but in world x,y,z
-     orientation in stead if local orientation.
-     That seems like a waste of time */
+     cartvektor vertex = controls ? ctrl_vertex[j] : object[id].vertex[flade->edge[j]];
+     coord3d[j]=vminus(rot_to_plane(vertex),pos);
  }
 
- poly_result.dist/=flade->nedges;
-
- for (j=0; j<flade->nedges; j++) {
-     int       j2=(j+1) % flade->nedges;
-     /* j,j2 holds indices of vertices in line to be evaluated */
-     linecoord       proj_coords;       /* Line coords projected onto screen */
-     screenlinecoord frame_proj_coords; /* Line coords framed by screen */
-
-     proj_coords=local_calc_line_project(vminus(coord3d[j],pos),vminus(coord3d[j2],pos));
-
-     frame_proj_coords=calc_frame_line(proj_coords,xpixels,ypixels);
-
-     if (frame_proj_coords.cross_sgn!=0) {
-        n_crossings++;
-        cross_sgn *= frame_proj_coords.cross_sgn;
-     }
-
-     if ((frame_proj_coords.first.status!=-2) && (frame_proj_coords.last.status!=-2)) {/* Line is on screen */
-      if (j==0) {
-         /* Put very first point in list */
-
-         poly_result.scr_coords[nokpts*2]   = frame_proj_coords.first.x;
-         poly_result.scr_coords[nokpts*2+1] = frame_proj_coords.first.y;
-         nokpts++;
-      }
-      else {/* j!=0 */
-           if (lastok==false){
-
-              if (nokpts>0){
-                 /* Draw along edge of screen to first point of line */
-                 /* list corner coordinates in right-hand order */
-
-                 int corn[4][2];
-                 int firstedge=-1,lastedge=-1,i=0;
-
-                 corn[0][0]=0;       corn[0][1]=0;
-                 corn[1][0]=0;       corn[1][1]=ypixels;
-                 corn[2][0]=xpixels; corn[2][1]=ypixels;
-                 corn[3][0]=xpixels; corn[3][1]=0;
-
-                 /* find edge of contact for previous point */
-                 if (poly_result.scr_coords[(nokpts-1)*2+1]<1)          firstedge=0; /* upper */
-                 if (poly_result.scr_coords[(nokpts-1)*2]  <1)          firstedge=1; /* left */
-                 if (poly_result.scr_coords[(nokpts-1)*2+1]>ypixels-1)  firstedge=2; /* lower */
-                 if (poly_result.scr_coords[(nokpts-1)*2]  >xpixels-1)  firstedge=3; /* right */
-                 /* find edge of contact for next point */
-                 {
-                  int besterr=1000;
-                  int newerr;
-
-                  newerr=abs(frame_proj_coords.first.y);
-                  if (newerr < besterr) {
-                     besterr=newerr;
-                     lastedge=0;
-                  }
-                  newerr=abs(frame_proj_coords.first.x);
-                  if (newerr < besterr) {
-                     besterr=newerr;
-                     lastedge=1;
-                  }
-                  newerr=abs(frame_proj_coords.first.y-ypixels);
-                  if (newerr < besterr) {
-                     besterr=newerr;
-                     lastedge=2;
-                  }
-                  newerr=abs(frame_proj_coords.first.x-xpixels);
-                  if (newerr < besterr) {
-                     besterr=newerr;
-                     lastedge=3;
-                  }
-                 }
-
-
-                 i=firstedge;
-                 while (i!=lastedge) {
-
-                   poly_result.scr_coords[nokpts*2]   = corn[i][0];
-                   poly_result.scr_coords[nokpts*2+1] = corn[i][1];
-                   nokpts++;
-                   i++;
-                   i=i % 4;
-                 }
-              } /* endif (nokpts>0) */
-
-
-           poly_result.scr_coords[nokpts*2]   = frame_proj_coords.first.x;
-           poly_result.scr_coords[nokpts*2+1] = frame_proj_coords.first.y;
-           nokpts++;
-           } /* endif (lastok==false) */
-      } /* endelse: j!=0 */
-      /* Put last point of line in list */
-
-      poly_result.scr_coords[nokpts*2]   = frame_proj_coords.last.x;
-      poly_result.scr_coords[nokpts*2+1] = frame_proj_coords.last.y;
-      nokpts++;
-
-     } /* endif (frame_proj_coords.first.status!=-2) */
-     if (frame_proj_coords.last.status!=0) lastok=false;
-     else lastok=true;
-
- } /* endfor */
-
- /* If very first point was not placed, draw along edge from end to start */
- if ((lastok==false) && (nokpts>0)) {
-                 /* Draw along edge of screen to first point of line */
-                 /* list corner coordinates in right-hand order */
-                 int corn[4][2];
-                 int firstedge=-1,lastedge=-1,i=0;
-
-                 corn[0][0]=0;       corn[0][1]=0;
-                 corn[1][0]=0;       corn[1][1]=ypixels;
-                 corn[2][0]=xpixels; corn[2][1]=ypixels;
-                 corn[3][0]=xpixels; corn[3][1]=0;
-
-                 /* find edge of contact for previous point */
-                 if (poly_result.scr_coords[(nokpts-1)*2+1]<1)          firstedge=0; /* upper */
-                 if (poly_result.scr_coords[(nokpts-1)*2]  <1)          firstedge=1; /* left */
-                 if (poly_result.scr_coords[(nokpts-1)*2+1]>ypixels-1)  firstedge=2; /* lower */
-                 if (poly_result.scr_coords[(nokpts-1)*2]  >xpixels-1)  firstedge=3; /* right */
-                 /* find edge of contact for very first point */
-                 {
-                  int besterr=1000;
-                  int newerr;
-
-                  newerr=abs(poly_result.scr_coords[1]);
-                  if (newerr < besterr) {
-                     besterr=newerr;
-                     lastedge=0;
-                  }
-                  newerr=abs(poly_result.scr_coords[0]);
-                  if (newerr < besterr) {
-                     besterr=newerr;
-                     lastedge=1;
-                  }
-                  newerr=abs(poly_result.scr_coords[1]-ypixels);
-                  if (newerr < besterr) {
-                     besterr=newerr;
-                     lastedge=2;
-                  }
-                  newerr=abs(poly_result.scr_coords[0]-xpixels);
-                  if (newerr < besterr) {
-                     besterr=newerr;
-                     lastedge=3;
-                  }
-                 }
-
-                 i=firstedge;
-                 while (i!=lastedge) {
-
-                   poly_result.scr_coords[nokpts*2]   = corn[i][0];
-                   poly_result.scr_coords[nokpts*2+1] = corn[i][1];
-                   nokpts++;
-                   i++;
-                   i=i % 4;
-                 } ;
- }
-
- if (nokpts>2) drawit=true;
-
- if ( (nokpts==0) && (n_crossings==2 && cross_sgn==-1) ) {
-    poly_result.scr_coords[0] = 0;
-    poly_result.scr_coords[1] = 0;
-    poly_result.scr_coords[2] = 0;
-    poly_result.scr_coords[3] = ypixels;
-    poly_result.scr_coords[4] = xpixels;
-    poly_result.scr_coords[5] = ypixels;
-    poly_result.scr_coords[6] = xpixels;
-    poly_result.scr_coords[7] = 0;
-    nokpts=4;
-    drawit=true;
- }
-
- if (drawit==true) {
-    poly_result.nedges=nokpts;
-    /* Determine shading of polygon */
-    if (many_colors==false) {
-       poly_result.fill=0;
-       if (light > -0.60) poly_result.fill=1;
-       if (light > -0.40) poly_result.fill=2;
-       if (light >  0.20) poly_result.fill=3;
-       if (light >  0.00) poly_result.fill=4;
-    }
-    else {
-     poly_result.fill=(1-light)*8;
-    }
-
-    /* Add polygon to queue */
-    poly_queue[poly_queue_length]=poly_result;
-    poly_queue_length++;
-
-    /* Draw if queue is full */
-    if (poly_queue_length==max_poly_queue_length) {
-       sort_poly_queue();
-       draw_poly_queue();
-    }  /* endif */
- }     /* endif */
-
+ queue_visible_polygon(flade,coord3d,0.02,light);
 }
-
 
 
 
 void filled_poly_to_queue(polygon_struct *flade, int id, cartvektor pos, float light, ori_vector orient)
 {
  int j;                             /* Counts through vertices */
- poly_scrcoord poly_result;         /* Holds info on projected polygon */
- bool          drawit = false;      /* Should we draw at all? */
- cartvektor    coord3d[maxnedges];  /* 3D coordinates of vertices */
- bool          lastok  = true;      /* Last point outside screen? */
- int           nokpts = 0;          /* points in projected polygon */
- int           n_crossings = 0;
- int           cross_sgn = 1;
+ cartvektor    coord3d[maxnedges];  /* 3D coordinates of vertices, relative to the observer */
  bool controls = false;
 
  #ifdef TIMESTAT
@@ -797,274 +374,26 @@ void filled_poly_to_queue(polygon_struct *flade, int id, cartvektor pos, float l
   id -= maxnobjects;
  }
 
- poly_result.color=flade->color;
- poly_result.dist=0;
+ pos.x-=viewx;
+ pos.y-=viewy;
+ pos.z-=viewz;
 
- /* Find 3D-coordinates of vertices and average distance of polygon */
- #ifdef TIMESTAT
-    clock_start(11);
- #endif
  for (j=0; j<flade->nedges; j++) {
-     int v = flade->edge[j];
+     cartvektor vertex = controls ? ctrl_vertex[j] : object[id].vertex[flade->edge[j]];
+
      if (id == poly_plane_id[current_model] || id == cockpit_id[current_model] || ( (poly_plane_id[current_model] == LM) && (id == LM_ASCENT) ) )
-        if (!controls)
-           coord3d[j]=vplus(pos,rot_to_plane(*(object[id].vertex+v)));
-        else
-           coord3d[j]=vplus(pos,rot_to_plane(ctrl_vertex[j]));
-     else {
-        if (orient.rot) coord3d[j]=vplus(pos,rot_edge(*(object[id].vertex+v),orient));
-        else coord3d[j]=vplus(pos,*(object[id].vertex+v));
-     }
+        vertex=rot_to_plane(vertex);
+     else
+        if (orient.rot) vertex=rot_edge(vertex,orient);
 
-     poly_result.dist+=sqrt(SQR(coord3d[j].x-viewx)+SQR(coord3d[j].y-viewy)+SQR(coord3d[j].z-viewz));
+     coord3d[j]=vplus(pos,vertex);
  }
 
- poly_result.dist/=flade->nedges;
-
- #ifdef TIMESTAT
-    clock_stop(11);
- #endif
-
- for (j=0; j<flade->nedges; j++) {
-     int       j2=(j+1) % flade->nedges;
-     /* j,j2 holds indices of vertices in line to be evaluated */
-     linecoord       proj_coords;       /* Line coords projected onto screen */
-     screenlinecoord frame_proj_coords; /* Line coords framed by screen */
-
-     #ifdef TIMESTAT
-       clock_start(9);
-     #endif
-     proj_coords=calc_line_project(coord3d[j],coord3d[j2]);
-     #ifdef TIMESTAT
-       clock_stop(9);
-     #endif
-     #ifdef TIMESTAT
-       clock_start(10);
-     #endif
-     frame_proj_coords=calc_frame_line(proj_coords,xpixels,ypixels);
-     if (frame_proj_coords.cross_sgn!=0) {
-        n_crossings++;
-        cross_sgn *= frame_proj_coords.cross_sgn;
-     }
-
-     #ifdef TIMESTAT
-        clock_stop(10);
-     #endif
-
-     #ifdef TIMESTAT
-       clock_start(12);
-     #endif
-
-     if ((frame_proj_coords.first.status!=-2) && (frame_proj_coords.last.status!=-2)) {/* Line is on screen */
-      if (j==0) {
-         /* Put very first point in list */
-
-         poly_result.scr_coords[nokpts*2]   = frame_proj_coords.first.x;
-         poly_result.scr_coords[nokpts*2+1] = frame_proj_coords.first.y;
-         nokpts++;
-      }
-      else {/* j!=0 */
-           if (lastok==false){
-
-              if (nokpts>0){
-                 /* Draw along edge of screen to first point of line */
-                 /* list corner coordinates in right-hand order */
-
-                 int corn[4][2];
-                 int firstedge=-1,lastedge=-1,i=0;
-
-                 corn[0][0]=0;       corn[0][1]=0;
-                 corn[1][0]=0;       corn[1][1]=ypixels;
-                 corn[2][0]=xpixels; corn[2][1]=ypixels;
-                 corn[3][0]=xpixels; corn[3][1]=0;
-
-                 /* find edge of contact for previous point */
-                 if (poly_result.scr_coords[(nokpts-1)*2+1]<1)          firstedge=0; /* upper */
-                 if (poly_result.scr_coords[(nokpts-1)*2]  <1)          firstedge=1; /* left */
-                 if (poly_result.scr_coords[(nokpts-1)*2+1]>ypixels-1)  firstedge=2; /* lower */
-                 if (poly_result.scr_coords[(nokpts-1)*2]  >xpixels-1)  firstedge=3; /* right */
-                 /* find edge of contact for next point */
-                 /*if (frame_proj_coords.first.y<1)          lastedge=0;*/ /* upper */
-                 /*if (frame_proj_coords.first.x<1)          lastedge=1;*/ /* left */
-                 /*if (frame_proj_coords.first.y>ypixels-1)  lastedge=2;*/ /* lower */
-                 /*if (frame_proj_coords.first.x>xpixels-1)  lastedge=3;*/ /* right */
-                 /* Because the same point may be determined as being slightly */
-                 /* inside the screen in one calculation and slightly outside  */
-                 /* in the next, the following must be used in stead */
-                 {
-                  int besterr=1000;
-                  int newerr;
-
-                  newerr=abs(frame_proj_coords.first.y);
-                  if (newerr < besterr) {
-                     besterr=newerr;
-                     lastedge=0;
-                  }
-                  newerr=abs(frame_proj_coords.first.x);
-                  if (newerr < besterr) {
-                     besterr=newerr;
-                     lastedge=1;
-                  }
-                  newerr=abs(frame_proj_coords.first.y-ypixels);
-                  if (newerr < besterr) {
-                     besterr=newerr;
-                     lastedge=2;
-                  }
-                  newerr=abs(frame_proj_coords.first.x-xpixels);
-                  if (newerr < besterr) {
-                     besterr=newerr;
-                     lastedge=3;
-                  }
-                 }
-
-
-                 i=firstedge;
-                 while (i!=lastedge) {
-
-                   poly_result.scr_coords[nokpts*2]   = corn[i][0];
-                   poly_result.scr_coords[nokpts*2+1] = corn[i][1];
-                   nokpts++;
-                   i++;
-                   i=i % 4;
-                 }
-              } /* endif (nokpts>0) */
-
-
-           poly_result.scr_coords[nokpts*2]   = frame_proj_coords.first.x;
-           poly_result.scr_coords[nokpts*2+1] = frame_proj_coords.first.y;
-           nokpts++;
-           } /* endif (lastok==false) */
-      } /* endelse: j!=0 */
-      /* Put last point of line in list */
-
-      poly_result.scr_coords[nokpts*2]   = frame_proj_coords.last.x;
-      poly_result.scr_coords[nokpts*2+1] = frame_proj_coords.last.y;
-      nokpts++;
-
-     } /* endif (frame_proj_coords.first.status!=-2) */
-     if (frame_proj_coords.last.status!=0) lastok=false;
-     else lastok=true;
-
-     #ifdef TIMESTAT
-       clock_stop(12);
-     #endif
-
- } /* endfor */
-
-      #ifdef TIMESTAT
-       clock_start(12);
-     #endif
-
- /* If very first point was not placed, draw along edge from end to start */
- if ((lastok==false) && (nokpts>0)) {
-                 /* Draw along edge of screen to first point of line */
-                 /* list corner coordinates in right-hand order */
-                 int corn[4][2];
-                 int firstedge=-1,lastedge=-1,i=0;
-
-                 corn[0][0]=0;       corn[0][1]=0;
-                 corn[1][0]=0;       corn[1][1]=ypixels;
-                 corn[2][0]=xpixels; corn[2][1]=ypixels;
-                 corn[3][0]=xpixels; corn[3][1]=0;
-
-                 /* find edge of contact for previous point */
-                 if (poly_result.scr_coords[(nokpts-1)*2+1]<1)          firstedge=0; /* upper */
-                 if (poly_result.scr_coords[(nokpts-1)*2]  <1)          firstedge=1; /* left */
-                 if (poly_result.scr_coords[(nokpts-1)*2+1]>ypixels-1)  firstedge=2; /* lower */
-                 if (poly_result.scr_coords[(nokpts-1)*2]  >xpixels-1)  firstedge=3; /* right */
-                 /* find edge of contact for very first point */
-                 /*if (poly_result.scr_coords[1]<1)          lastedge=0;*/ /* upper */
-                 /*if (poly_result.scr_coords[0]<1)          lastedge=1;*/ /* left */
-                 /*if (poly_result.scr_coords[1]>ypixels-1)  lastedge=2;*/ /* lower */
-                 /*if (poly_result.scr_coords[0]>xpixels-1)  lastedge=3;*/ /* right */
-                 /* Because the same point may be determined as being slightly */
-                 /* inside the screen in one calculation and slightly outside  */
-                 /* in the next, the following must be used in stead */
-                 {
-                  int besterr=1000;
-                  int newerr;
-
-                  newerr=abs(poly_result.scr_coords[1]);
-                  if (newerr < besterr) {
-                     besterr=newerr;
-                     lastedge=0;
-                  }
-                  newerr=abs(poly_result.scr_coords[0]);
-                  if (newerr < besterr) {
-                     besterr=newerr;
-                     lastedge=1;
-                  }
-                  newerr=abs(poly_result.scr_coords[1]-ypixels);
-                  if (newerr < besterr) {
-                     besterr=newerr;
-                     lastedge=2;
-                  }
-                  newerr=abs(poly_result.scr_coords[0]-xpixels);
-                  if (newerr < besterr) {
-                     besterr=newerr;
-                     lastedge=3;
-                  }
-                 }
-
-                 i=firstedge;
-                 while (i!=lastedge) {
-
-                   poly_result.scr_coords[nokpts*2]   = corn[i][0];
-                   poly_result.scr_coords[nokpts*2+1] = corn[i][1];
-                   nokpts++;
-                   i++;
-                   i=i % 4;
-                 } ;
- }
- #ifdef TIMESTAT
-    clock_stop(12);
- #endif
-
- if (nokpts>2) drawit=true;
-
- if ( (nokpts==0) && (n_crossings==2 && cross_sgn==-1) ) {
-    poly_result.scr_coords[0] = 0;
-    poly_result.scr_coords[1] = 0;
-    poly_result.scr_coords[2] = 0;
-    poly_result.scr_coords[3] = ypixels;
-    poly_result.scr_coords[4] = xpixels;
-    poly_result.scr_coords[5] = ypixels;
-    poly_result.scr_coords[6] = xpixels;
-    poly_result.scr_coords[7] = 0;
-    nokpts=4;
-    drawit=true;
- }
+ queue_visible_polygon(flade,coord3d,0.1,light);
 
  #ifdef TIMESTAT
    clock_stop(5);
  #endif
-
- if (drawit==true) {
-    poly_result.nedges=nokpts;
-    /* Determine shading of polygon */
-    if (many_colors==false) {
-       poly_result.fill=0;
-       if (light > -0.60) poly_result.fill=1;
-       if (light > -0.40) poly_result.fill=2;
-       if (light >  0.20) poly_result.fill=3;
-       if (light >  0.00) poly_result.fill=4;
-    }
-    else {
-     poly_result.fill=(1-light)*8;
-    }
-
-
-    /* Add polygon to queue */
-    poly_queue[poly_queue_length]=poly_result;
-    poly_queue_length++;
-
-    /* Draw if queue is full */
-    if (poly_queue_length==max_poly_queue_length) {
-       sort_poly_queue();
-       draw_poly_queue();
-    }  /* endif */
- }     /* endif */
-
 }
 
 
@@ -1181,13 +510,22 @@ void sun_to_poly_queue()
 
 
 
+static float height_of_direction(float sx, float sy)
+/* Positive if the direction to this point on the screen is above the horizon */
+{
+ return(viewfront.z*viewdist
+      + viewleft.z*(xcenter-sx)*scrnwidth/xpixels
+      + viewtop.z *(ycenter-sy)*scrnheight/ypixels);
+}
+
+
+
 void filled_horizon()
 {
- float nfx,nfy,normfak,dyb,bred;
- cartvektor p1,p2;
- screenlinecoord p1p2cut;
- poly_scrcoord poly_result;
- int sky_color;
+ float corn[4][2];
+ float ground[5*2];
+ int   i, npts=0;
+ int   sky_color;
 
  if (many_colors)
     sky_color=SKY_BLUE; /* 175-8; */ /* CYAN */
@@ -1199,76 +537,33 @@ void filled_horizon()
     if (many_colors) horizon_color=79-8; /* LIGHTGRAY */
  }
 
- /* normeret viewfront vektor projiceret paa x-y plan */
- normfak=sqrt(SQR(viewfront.x)+SQR(viewfront.y));
- if (normfak != 0){
-  nfx=viewfront.x/normfak;
-  nfy=viewfront.y/normfak;
-  dyb=viewdist*1000;
-  bred=scrnwidth*800;
-  p1.x=viewx+nfx*dyb-bred*nfy;
-  p1.y=viewy+nfy*dyb+bred*nfx;
-  p1.z=viewz;
-  p2.x=viewx+nfx*dyb+bred*nfy;
-  p2.y=viewy+nfy*dyb-bred*nfx;
-  p2.z=viewz;
-  p1p2cut=calc_frame_line(calc_line_project(p1,p2),xpixels,ypixels);
+ clear_to_color(active_page, sky_color);
 
-  if (p1p2cut.first.status!=-2){
-     int corn[4][2];
-     int firstedge=-1,lastedge=-1,i=0, nokpts=1;
+ /* The ground is the part of the window below the horizon */
+ corn[0][0]=-xmargin;        corn[0][1]=-ymargin;
+ corn[1][0]=-xmargin;        corn[1][1]=ypixels+ymargin;
+ corn[2][0]=xpixels+xmargin; corn[2][1]=ypixels+ymargin;
+ corn[3][0]=xpixels+xmargin; corn[3][1]=-ymargin;
 
-     corn[0][0]=0;       corn[0][1]=0;
-     corn[1][0]=0;       corn[1][1]=ypixels;
-     corn[2][0]=xpixels; corn[2][1]=ypixels;
-     corn[3][0]=xpixels; corn[3][1]=0;
+ for (i=0; i<4; i++) {
+     float *a=corn[i];
+     float *b=corn[(i+1) % 4];
+     float ha=height_of_direction(a[0],a[1]);
+     float hb=height_of_direction(b[0],b[1]);
 
-     /* find edge of contact for first point */
-     if (p1p2cut.first.y<1)          firstedge=0; /* upper */
-     if (p1p2cut.first.x<1)          firstedge=1; /* left */
-     if (p1p2cut.first.y>ypixels-1)  firstedge=2; /* lower */
-     if (p1p2cut.first.x>xpixels-1)  firstedge=3; /* right */
-     /* find edge of contact for last point */
-     if (p1p2cut.last.y<1)          lastedge=0; /* upper */
-     if (p1p2cut.last.x<1)          lastedge=1; /* left */
-     if (p1p2cut.last.y>ypixels-1)  lastedge=2; /* lower */
-     if (p1p2cut.last.x>xpixels-1)  lastedge=3; /* right */
-
-     if (firstedge <0 || lastedge<0) {
-        //closegraph();
-        cprintf("You have encountered a bug in the horizon drawing routine!\n\r");
-        errorexit(1);
+     if (ha < 0) {
+        ground[npts*2]  =a[0];
+        ground[npts*2+1]=a[1];
+        npts++;
      }
-
-     poly_result.scr_coords[0]=p1p2cut.first.x;
-     poly_result.scr_coords[1]=p1p2cut.first.y;
-
-     i=firstedge;
-     while (i!=lastedge) {
-        poly_result.scr_coords[nokpts*2]   = corn[i][0];
-        poly_result.scr_coords[nokpts*2+1] = corn[i][1];
-        nokpts++;
-        i++;
-        i=i % 4;
+     if ((ha < 0) != (hb < 0)) {
+        float t=ha/(ha-hb);
+        ground[npts*2]  =a[0]+t*(b[0]-a[0]);
+        ground[npts*2+1]=a[1]+t*(b[1]-a[1]);
+        npts++;
      }
-     poly_result.scr_coords[nokpts*2]   = p1p2cut.last.x;
-     poly_result.scr_coords[nokpts*2+1] = p1p2cut.last.y;
-     nokpts++;
-     poly_result.nedges=nokpts;
-     rectfill(active_page, 0,0,xpixels,ypixels, sky_color);
-	 
-     polygon(active_page, poly_result.nedges,poly_result.scr_coords, horizon_color);
-	 
-  }
-  else { /* horizon outside screen */
-     if (viewfront.z>0) {
-       clear_to_color(active_page, sky_color);
-     }
-     else {
-       clear_to_color(active_page, horizon_color);
-     }
-  }
  }
+ if (npts > 2) polygon(active_page, npts,ground, horizon_color);
 }
 
 
@@ -1276,7 +571,6 @@ void filled_horizon()
 void draw_map_triangle(cartvektor va, cartvektor vb, cartvektor vc, float light, int color)
 {
  poly_scrcoord poly_result;         /* Holds info on projected polygon */
- bool drawit=true;
 
  poly_result.color=color;
  poly_result.dist=0; /* Not to be Z-sorted */
@@ -1288,32 +582,14 @@ void draw_map_triangle(cartvektor va, cartvektor vb, cartvektor vc, float light,
  poly_result.scr_coords[4] = (vc.x*xscl*MAP_SCALE)+xcenter;
  poly_result.scr_coords[5] = (vc.y*yscl*MAP_SCALE)+ycenter;
 
-  if (drawit==true) {
-    poly_result.nedges=3;
-    /* Determine shading of polygon */
-    if (many_colors==false) {
-       poly_result.fill=0;
-       if (light > -0.60) poly_result.fill=1;
-       if (light > -0.40) poly_result.fill=2;
-       if (light >  0.20) poly_result.fill=3;
-       if (light >  0.00) poly_result.fill=4;
-    }
-    else {
-     poly_result.fill=(1-light)*8;
-    }
+  poly_result.nedges=3;
+  shade_and_queue(&poly_result,light);
 
-
-    /* Add polygon to queue */
-    poly_queue[poly_queue_length]=poly_result;
-    poly_queue_length++;
-
-    /* Draw if queue is full */
-    if (poly_queue_length==max_poly_queue_length) {
-       /* sort_poly_queue(); */
-       draw_poly_queue();
-    }  /* endif */
- }     /* endif */
-
+  /* Draw if queue is full */
+  if (poly_queue_length==max_poly_queue_length) {
+     /* sort_poly_queue(); */
+     draw_poly_queue();
+  }
 }
 
 
@@ -1991,8 +1267,8 @@ int point_vect(cartvektor vect, int color)
  float xpixpermeter=xpixels/(scrnwidth);
  float ypixpermeter=ypixels/(scrnheight);
 
- float xborder=scrnwidth/(2*viewdist); /* cm -> m */
- float yborder=scrnheight/(2*viewdist);
+ float xborder=xwide*scrnwidth/(2*viewdist); /* cm -> m */
+ float yborder=ywide*scrnheight/(2*viewdist);
 
  /* Representation in top,front,left coordinates */
  flt1.x=VPRIK(vect,viewfront);   

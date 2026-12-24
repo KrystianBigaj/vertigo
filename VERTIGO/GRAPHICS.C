@@ -285,63 +285,17 @@ void setup_palette()
 
 
 int framedraw(float x1, float y1, float x2, float y2,float xpixels,float ypixels, int color)
-/* Interpolates line-coordinates to edge of screen, if outside, before drawing */
 /* Returns 0, if nothing drawn, 1 else */
 {
- float ay,by,tx,ty;
-
  /* Return without drawing, if outside screen */
  /* This is also checked in draw3d */
  /* Some lines outside screen will not be filtered out by this */
- if (x1 < 0       && x2 < 0      ) return(0);
- if (x1 > xpixels && x2 > xpixels) return(0);
- if (y1 < 0       && y2 < 0      ) return(0);
- if (y1 > ypixels && y2 > ypixels) return(0);
+ if (x1 < -xmargin        && x2 < -xmargin       ) return(0);
+ if (x1 > xpixels+xmargin && x2 > xpixels+xmargin) return(0);
+ if (y1 < -ymargin        && y2 < -ymargin       ) return(0);
+ if (y1 > ypixels+ymargin && y2 > ypixels+ymargin) return(0);
 
- /* Express line as y=ay*x+by and x=(y-by)/ay */
- if (x2==x1) x2+=0.1; /* Avoid div. by 0 */
- ay=(y2-y1)/(x2-x1);
- by=y1-ay*x1;
-
- /* 'sort' points by X */
- if (x1 > x2) {
-  tx=x1; ty=y1;
-  x1=x2; y1=y2;
-  x2=tx; y2=ty;
- }
-
- /* Interpolate to left edge, if outside */
- if (x1 < 0) {
-  x1=0;
-  y1=by;
- }
-
- /*interpolate to right edge, if outside */
- if (x2 > xpixels) {
-  x2=xpixels;
-  y2=ay*xpixels+by;
- }
-
- /* 'sort' points by Y */
- if (y1 > y2) {
-  tx=x1; ty=y1;
-  x1=x2; y1=y2;
-  x2=tx; y2=ty;
- }
-
- /*interpolate to lower edge, if outside */
- if (y1 < 0) {
-  y1=0;
-  x1=-by/ay;
- }
-
- /*interpolate to upper edge, if outside */
- if (y2 > ypixels) {
-  y2=ypixels;
-  x2=(ypixels-by)/ay;
- }
-
- /* draw it */
+ /* draw it. Whatever is outside the window is cut off by the graphics hardware */
  line(active_page, x1,y1, x2, y2, color);
 
  return(1);
@@ -357,10 +311,10 @@ int draw3d(float x1,float y1,float z1,float x2,float y2,float z2, int color)
  float sx1,sy1,sx2,sy2;
  float xpixpermeter=xpixels/scrnwidth;
  float ypixpermeter=ypixels/scrnheight;
- float ay,by,az,bz;
+ const float near_dist=0.1;
 
- float xborder=scrnwidth/(2*viewdist); /* cm -> m */
- float yborder=scrnheight/(2*viewdist);
+ float xborder=xwide*scrnwidth/(2*viewdist); /* cm -> m */
+ float yborder=ywide*scrnheight/(2*viewdist);
 
  int result;
 
@@ -384,39 +338,18 @@ int draw3d(float x1,float y1,float z1,float x2,float y2,float z2, int color)
  if (flt1.z>yborder*flt1.x && flt2.z>yborder*flt2.x) return(0); /* Above window */
  if (flt1.z<-yborder*flt1.x && flt2.z<-yborder*flt2.x) return(0); /* Below window */
 
+ /* Cut away the part of the line behind, or very close to, the observer */
+ if (flt1.x < near_dist && flt2.x < near_dist) return(0);
+ if (flt1.x < near_dist)
+    flt1=vplus(flt2,svmult((flt2.x-near_dist)/(flt2.x-flt1.x),vminus(flt1,flt2)));
+ if (flt2.x < near_dist)
+    flt2=vplus(flt1,svmult((flt1.x-near_dist)/(flt1.x-flt2.x),vminus(flt2,flt1)));
+
  sx1=xcenter-(flt1.y*viewdist/flt1.x)*xpixpermeter;
  sy1=ycenter-(flt1.z*viewdist/flt1.x)*ypixpermeter;
 
  sx2=xcenter-(flt2.y*viewdist/flt2.x)*xpixpermeter;
  sy2=ycenter-(flt2.z*viewdist/flt2.x)*ypixpermeter;
-
- /* If one point is behind screen then interpolate onto screen */
-
-
- if (flt1.x < viewdist || flt2.x < viewdist) {
-
-	 float y_scr,z_scr;
-
-	 /* Express line as y=ay*x+by and z=az*x+bz */
-	 if (flt2.x==flt1.x) flt2.x+=0.1; /* Avoid div. by 0 */
-	 ay=(flt2.y-flt1.y)/(flt2.x-flt1.x);
-	 by=flt1.y-ay*flt1.x;
-	 az=(flt2.z-flt1.z)/(flt2.x-flt1.x);
-	 bz=flt1.z-az*flt1.x;
-
-	 /* Find intersection for x=viewdist */
-	 y_scr=ay*viewdist+by;
-	 z_scr=az*viewdist+bz;
-
-	 /* Replace coordinates */
-	 if (flt1.x < viewdist) {
-	  sx1=xcenter-y_scr*xpixpermeter;
-	  sy1=ycenter-z_scr*ypixpermeter; }
-	 else {
-	  sx2=xcenter-y_scr*xpixpermeter;
-	  sy2=ycenter-z_scr*ypixpermeter; }
-
- }
 
  result=framedraw(sx1,sy1,sx2,sy2,xpixels,ypixels, color);
 
@@ -434,8 +367,8 @@ int point3d(cartvektor pos, int color)
  float xpixpermeter=xpixels/(scrnwidth);
  float ypixpermeter=ypixels/(scrnheight);
 
- float xborder=scrnwidth/(2*viewdist); /* cm -> m */
- float yborder=scrnheight/(2*viewdist);
+ float xborder=xwide*scrnwidth/(2*viewdist); /* cm -> m */
+ float yborder=ywide*scrnheight/(2*viewdist);
 
  xyz1.x=pos.x-viewx;
  xyz1.y=pos.y-viewy;
@@ -475,8 +408,8 @@ cartvektor scrpos3d(cartvektor pos)
  float xpixpermeter=xpixels/scrnwidth;
  float ypixpermeter=ypixels/scrnheight;
 
- float xborder=scrnwidth/(2*viewdist);
- float yborder=scrnheight/(2*viewdist);
+ float xborder=xwide*scrnwidth/(2*viewdist);
+ float yborder=ywide*scrnheight/(2*viewdist);
 
  scrpos.x=0; scrpos.y=0; scrpos.z=1;
 
@@ -838,7 +771,7 @@ void draw_poly_map()
 
    /* Is object visible? */
    cos_diag_idx=distance/1000;
-   if (cos_diag_idx>cos_diag_num-1) cos_diag_idx=cos_diag_num;
+   if (cos_diag_idx>cos_diag_num-1) cos_diag_idx=cos_diag_num-1;
    if ( (VPRIK(view_to_obj,viewfront) > cos_diag_modif[cos_diag_idx]*cos_diag) || (distance < object[MAP].always_draw_dist)) {
 
    edge1=vminus(poly_map[idx_x+1][idx_y].pos,poly_map[idx_x][idx_y].pos);
@@ -926,7 +859,7 @@ cartvektor rot_to_plane(cartvektor a)
 void draw_filled_poly(polygon_struct *flade, int id, cartvektor pos)
 {
  int j;
- int p[maxnedges*2];
+ float p[maxnedges*2];
  bool outside=false;
  cartvektor scr_coord;
 
@@ -942,21 +875,33 @@ void draw_filled_poly(polygon_struct *flade, int id, cartvektor pos)
 
 
 
+typedef struct {
+  int   id;
+  float dist;
+  } sortinfo;
+
+
+
+static int compare_dist(const void *a, const void *b)
+/* Most distant first. Polygons at the same distance keep their order */
+{
+ const sortinfo *first  = a;
+ const sortinfo *second = b;
+
+ if (first->dist > second->dist) return(-1);
+ if (first->dist < second->dist) return(1);
+ return(first->id - second->id);
+}
+
+
+
 void sort_poly_queue(void)
 /* Sorting polygons by distance to viewer */
-/* Bubble-sort like algoritm */
 /* Sorts indices instead of whole structures, as this is faster */
 {
- typedef struct {
-   int   id;
-   float dist;
-   } sortinfo;
-
- sortinfo      to_sort[max_poly_queue_length];
- poly_scrcoord poly_temp[max_poly_queue_length];
- sortinfo      sort_temp;
- int           i;
- bool          ok=false;
+ static sortinfo      to_sort[max_poly_queue_length];
+ static poly_scrcoord poly_temp[max_poly_queue_length];
+ int                  i;
 
  #ifdef TIMESTAT
    clock_start(2);
@@ -968,17 +913,7 @@ void sort_poly_queue(void)
      poly_temp[i]    = poly_queue[i];
  }
 
- while (ok==false) {
-  ok=true;
-  for (i=0; i<poly_queue_length-1; i++) {
-   if (to_sort[i].dist < to_sort[i+1].dist) {
-    ok=false;
-    sort_temp=to_sort[i];
-    to_sort[i]=to_sort[i+1];
-    to_sort[i+1]=sort_temp;
-   }
-  }
- }
+ qsort(to_sort, poly_queue_length, sizeof(sortinfo), compare_dist);
 
  for (i=0; i<poly_queue_length; i++)
      poly_queue[i]=poly_temp[to_sort[i].id];
@@ -1246,6 +1181,8 @@ void outside()
 {
  cartvektor pos;
  int i;
+
+ update_view_margins();
 
  /* slet skaerm */
  #ifdef TIMESTAT

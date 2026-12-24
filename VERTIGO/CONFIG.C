@@ -1,4 +1,4 @@
-#ifndef LINUX
+#if !defined(LINUX) && !defined(_WIN32)
 #  include <dos.h>
 #endif
 

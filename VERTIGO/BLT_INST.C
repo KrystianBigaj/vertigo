@@ -102,7 +102,7 @@ void make_RPM_dial()
      line(RPM_buf, 50*xscale+cosv*ri,50*yscale+sinv*ri, 50*xscale+cosv*ry,50*yscale+sinv*ry, WHITE);
  }
  for (rpm=0; rpm<=3500; rpm+=500) {
-     char text[4];
+     char text[16];
 
      float vin=RPM_vin(rpm,0,3500);
      float ri =35*xscale;
@@ -172,7 +172,7 @@ void make_MAN_dial(float min_press, float min_vin, float max_press, float max_vi
 	 line(MAN_buf, 50*xscale+cosv*ri,50*yscale+sinv*ri, 50*xscale+cosv*ry,50*yscale+sinv*ry, WHITE);
  }
  for (man=min_press; man<=max_press; man+=10) {
-     char text[4];
+     char text[16];
 
      float vin=MAN_vin(man, min_press, min_vin, max_press, max_vin);
      float ri =35*xscale;
@@ -263,7 +263,7 @@ void make_ALT_dial()
 	 line(ALT_buf, 50*xscale+cosv*ri,50*yscale+sinv*ri, 50*xscale+cosv*ry,50*yscale+sinv*ry, WHITE);
  }
  for (tick=0; tick<10; tick++) {
-     char text[3];
+     char text[16];
 
      float vin=2*PI*tick/10;
      float ri =40*xscale;
@@ -344,7 +344,7 @@ void make_VVI_dial(float max_vv)
  }
 
  for (vv=min_vv; vv<=max_vv; vv+=1000) {
-     char text[4];
+     char text[16];
 
      float vin=VVI_vin(vv, max_vv);
      float ri =35*xscale;
@@ -426,7 +426,7 @@ void make_IAS_dial(float min_ias, float min_vin, float max_ias, float max_vin)
  if (max_ias > 600) bigstep = 100;
  for (ias=min_ias; ias<=max_ias; ias++) {
    if (ias % bigstep == 0) {
-     char text[4];
+     char text[16];
 
      float vin=IAS_vin(ias, min_ias, min_vin, max_ias, max_vin);
      float ri =35*xscale;
@@ -531,7 +531,7 @@ void make_ACC_dial(float min_acc, float max_acc)
  }
 
  for (acc=min_acc; acc<=max_acc; acc++) {
-     char text[4];
+     char text[16];
      float vin=ACC_vin(acc, min_acc, max_acc);
      float ri =35*xscale;
      float ry =45*xscale;
@@ -795,7 +795,7 @@ void make_FFLW_dial(float max_flow, float min_vin, float max_vin)
  float yscale=yscl*INST_SCALE;
  int charx,chary;
  int divfak=1;
- char text[4];
+ char text[16];
 
  if (!(FFLW_buf=create_bitmap(100*xscale,100*yscale))) {
    errormessage("Not enough memory for instrument bitmaps");
@@ -909,7 +909,7 @@ void make_JET_RPM_dial()
   line(JET_RPM_buf, 3*xscale,(143-tickh*135)*yscale, 12*xscale,(143-tickh*135)*yscale, WHITE);
 
   if (rpm == 0 || rpm >=6) {
-     char text[4];
+     char text[16];
      sprintf(text,"%2d",rpm);
 		 textout(JET_RPM_buf, font_sml, text, 12*xscale+0.4*charx,(143-tickh*135)*yscale-0.2*chary , WHITE);
   }
@@ -986,7 +986,7 @@ void make_JET_EGT_dial()
   line(JET_EGT_buf, 3*xscale,(143-tickh*135)*yscale, 12*xscale,(143-tickh*135)*yscale, WHITE);
 
   if (egt == 0 || (egt >=6 && egt <= 14)) {
-     char text[4];
+     char text[16];
      sprintf(text,"%2d",egt);
 		 textout(JET_EGT_buf, font_sml, text, 12*xscale+0.4*charx,(143-tickh*135)*yscale-0.2*chary, WHITE);
   }
@@ -1060,7 +1060,7 @@ void make_JET_FFLW_dial()
   line(JET_FFLW_buf, 3*xscale,(143-tickh*135)*yscale, 12*xscale,(143-tickh*135)*yscale, WHITE);
 
   if (fflw % 2 == 1) {
-     char text[4];
+     char text[16];
      sprintf(text,"%2d",fflw);
 		 textout(JET_FFLW_buf, font_sml, text, 12*xscale+0.4*charx,(143-tickh*135)*yscale-0.2*chary, WHITE);
   }
@@ -1071,7 +1071,7 @@ void make_JET_FFLW_dial()
 
   line(JET_FFLW_buf, 3*xscale,(143-tickh*135)*yscale, 12*xscale,(143-tickh*135)*yscale, WHITE);
   {
-     char text[4];
+     char text[16];
      sprintf(text,"%2d",fflw);
      textout(JET_FFLW_buf, font_sml, text, 12*xscale+0.4*charx,(143-tickh*135)*yscale-0.2*chary, WHITE);
   }
@@ -1127,6 +1127,7 @@ void dial_cleanup()
 {
  destroy_bitmap(RPM_buf);
  destroy_bitmap(MAN_buf);
+ MAN_buf=NULL; /* Only made for propeller planes */
  destroy_bitmap(TURN_buf);
  destroy_bitmap(ALT_buf);
  destroy_bitmap(VVI_buf);
