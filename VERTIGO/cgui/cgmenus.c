@@ -59,7 +59,7 @@ extern float get_aircraft_fuel_weight();
 static int sticksel, throtsel, rudsel;
 static int sel_ctrlexpo, cjoynull, cjoyfilter;
 static int cmodel, cloc;
-static int cfuel, old_cfuel;
+static int cfuel, old_cfuel; /* old_cfuel: what the tanks have been filled to */
 static int curr_time, old_ctime;
 static int cdiag, cvdist;
 static int cfract, cdraw_dist;
@@ -806,6 +806,9 @@ void create_status_string(void *data, char *s) {
 	if (old_cfuel != cfuel) {
 	 start_fuel_fraction = (float)cfuel/100.0;
 	 fill_fuel_tanks();
+	 /* This follows each key. If old_cfuel stayed at the first value, typing 50 and
+	    then 100 again would leave the tanks at 10 percent, the last different one. */
+	 old_cfuel = cfuel;
 	}
   sprintf(s, "Current total weight  %d kg", (int) (get_aircraft_empty_weight() + get_aircraft_fuel_weight()));
 }

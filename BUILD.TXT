@@ -92,7 +92,7 @@ Changed for 64 bits, OpenGL and current compilers:
 Errors of the original corrected. The reasons are in comments in the code.
 
  Crashes
-  - Text buffers that were too short, reading beyond the end of a table, a
+  - Text buffers that were too short, reading beyond the end of two tables, a
     bitmap released twice when changing planes
   - A propeller plane on the Moon, an engine failure after changing to a rocket
     plane, a damaged settings file, an error while exiting
@@ -104,7 +104,11 @@ Errors of the original corrected. The reasons are in comments in the code.
   - Harrier: lost 15 percent of its thrust also when flying straight ahead
   - Carrier: the last 4.6 meters of the deck had no floor, and the deck did not
     move sideways when the ship rolled
-  - Wheels skidded differently to the left and to the right
+  - Wheels skidded differently to the left and to the right. The outrigger wheels
+    of the Harrier were not alike.
+  - An aircraft parked on the carrier slid away, by up to 36 meters in 2 minutes,
+    as small steps of the ship and the aircraft were rounded differently
+  - The F-14 rolled slowly to one side with the stick centered
   - The LSO never said "You're lined up right", and his impression of the angle
     of attack depended on the frame rate
   - Targets and the start on the Moon could be below the ground, in about one of
@@ -117,6 +121,9 @@ Errors of the original corrected. The reasons are in comments in the code.
     throttle dead. Cancelling the calibration lost the old one.
   - Changing from joystick to mouse in the menu gave full deflection
   - The viewing distance could shrink each time the graphics menu was used
+  - Typing a new amount of fuel and then the old one again left the tanks with
+    something in between
+  - The vertical speed needle did not fit the dials of the T-17 and the F-14
   - HUD: wrong numbers on the pitch ladder beyond the zenith
   - The Lunar Module repeated its callouts while the map was shown
 

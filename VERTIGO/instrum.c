@@ -323,7 +323,9 @@ void show_VVI(int xcorn, int ycorn)
  ftmin = filter_const * last_ftmin + (1.-filter_const) * ftmin;
  last_ftmin = ftmin;
 
- vin = VVI_vin( ftmin, 5000);
+ /* The dial is made for each aircraft. With 5000 here, the needle of the T-17, with
+    a dial to 2000, showed 400 when climbing 1000 feet per minute. */
+ vin = VVI_vin( ftmin, instrum.max_vv);
  cosv= cos(vin);
  sinv= sin(vin);
 

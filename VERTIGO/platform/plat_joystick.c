@@ -20,6 +20,7 @@
 /* In vertigo.c */
 extern int   joyxzero, joyyzero, joy2xzero, throttle_idle, throttle_mil;
 extern float joyxgain, joyygain, joy2xgain;
+extern int   joy_n_sample;
 
 STICK s[1];
 
@@ -42,6 +43,37 @@ static Ushort scale_axis(float value)
   if (value <= -1) return 0;
   if (value >= 1)  return AXIS_MAX;
   return (Ushort)((value + 1) * AXIS_CENTER + 0.5f);
+}
+
+/* The "noise filter" of the menu: the median of the last 1 to 5 readings, which
+   removes single spikes. The game port was read several times in a row, but a USB
+   joystick would only repeat itself, so this uses the previous frames instead. */
+#define MAX_READINGS 5
+
+static void filter_noise(STICK *stick)
+{
+  static Ushort history[4][MAX_READINGS];
+  static int    filled;
+  int           i, j, axis, n = joy_n_sample;
+
+  if (n < 1)            n = 1;
+  if (n > MAX_READINGS) n = MAX_READINGS;
+
+  for (axis = 0; axis < 4; axis++) {
+    Ushort sorted[MAX_READINGS];
+
+    memmove(history[axis] + 1, history[axis], (MAX_READINGS - 1) * sizeof(Ushort));
+    history[axis][0] = stick->a[axis];
+    if (!filled)                     /* Otherwise the first medians would be zero */
+      for (i = 1; i < MAX_READINGS; i++) history[axis][i] = stick->a[axis];
+    for (i = 0; i < n; i++) {
+      Ushort value = history[axis][i];
+      for (j = i; j > 0 && sorted[j - 1] > value; j--) sorted[j] = sorted[j - 1];
+      sorted[j] = value;
+    }
+    stick->a[axis] = sorted[n / 2];
+  }
+  filled = 1;
 }
 
 /* Returns the channels in the mask that do not work, one bit for each */
@@ -73,6 +105,7 @@ unsigned int readjoy(STICK *stick, int joymask)
     working |= 8;
   }
   for (i = 0; i < 4; i++) stick->b[i] = (state.buttons >> i) & 1;
+  filter_noise(stick);
 
   return joymask & ~working;
 }
