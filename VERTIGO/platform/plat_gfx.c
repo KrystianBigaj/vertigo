@@ -484,7 +484,7 @@ static void free_font(FONT *f)
 {
   int i;
   if (!f) return;
-  for (i = 0; i < f->nranges; i++) free(f->ranges[i].glyphs);
+  for (i = 0; f->ranges && i < f->nranges; i++) free(f->ranges[i].glyphs);
   free(f->ranges);
   free(f->data);
   free(f);

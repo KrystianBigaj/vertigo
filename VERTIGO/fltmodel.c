@@ -58,6 +58,14 @@ float atmospheric_density(float h) {
 
 
 
+float indicated_airspeed(float tas, float alt)
+/* The same as tas/sqrt(1.225/density), but not dividing by zero on the Moon */
+{
+	return( tas * sqrt( atmospheric_density(alt) / 1.225 ) );
+}
+
+
+
 float mach(float v, float alt)
 {
 /* Returns Mach number */

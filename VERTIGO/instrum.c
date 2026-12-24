@@ -159,7 +159,7 @@ void show_MAN(int xcorn, int ycorn)
 
 void show_IAS(int xcorn, int ycorn)
 {
- float ias = tas / sqrt(1.225/atmospheric_density(z));
+ float ias = indicated_airspeed(tas,z);
  float vin, sinv, cosv;
  float corners[8];
  float xscale = xscl * INST_SCALE;
@@ -1394,7 +1394,7 @@ void hud()
  line(active_page, 200*xscl,240*yscl,210*xscl,240*yscl, LIGHTGREEN);
 
 
- ias=tas/sqrt(1.225/atmospheric_density(z));
+ ias=indicated_airspeed(tas,z);
  iasmax=ias/10+8;
  iasmin=ias/10-7;
  
@@ -1575,7 +1575,8 @@ void hud()
 
      speed_to_wpt=(v.x*(waypointlst[active_waypoint].pos.x-x)+
                 v.y*(waypointlst[active_waypoint].pos.y-y))/distance;
-     if (speed_to_wpt > 0)
+     /* Almost standing still, the time gets too long for an integer */
+     if (speed_to_wpt > distance/1e9)
         sec_to_wpt=distance/speed_to_wpt;
      else
         sec_to_wpt=1e9;
@@ -1724,7 +1725,7 @@ void one_line_info() /* Print brief flight status at bottom of screen */
  chary=text_height(font_med);
 
  tas=VPRIK(v_air,front)/0.5144;
- ias=tas/sqrt(1.225/atmospheric_density(z));
+ ias=indicated_airspeed(tas,z);
  alt=z/0.3048; /* Meter per feet */
  head=-azi*180/PI; /* Azimuth increases counter-clockwise, heading clockwise */
  if (head<0) head+=360;
@@ -1754,7 +1755,7 @@ void refresh_instruments()
 {
  /* For stuff that need to be calculated when the analog instruments are not shown */
 
- float ias   = tas / sqrt(1.225/atmospheric_density(z));
+ float ias   = indicated_airspeed(tas,z);
  float feet  = z / 0.3048;
  float ftmin = 60 * v.z / 0.3048;
 

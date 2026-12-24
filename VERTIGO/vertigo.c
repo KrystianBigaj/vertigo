@@ -1323,11 +1323,11 @@ void analoginput()   /* Modtag kontrolkommandoer via joystick / mus */
  }
 
  {  /* Aileron stuff */
- extern float atmospheric_density(float z);
+ extern float indicated_airspeed(float tas, float alt);
 
  float desire,dail,daildt;
 
- ias = tas / sqrt(1.225/atmospheric_density(z));
+ ias = indicated_airspeed(tas,z);
 
  desire=aileron_gain*joyx*(0.10/3); /* 10 deg stroke */
 

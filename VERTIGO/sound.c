@@ -164,9 +164,9 @@ snd_spec sound_specs()
  float v_closure;
 
  /* Lydstyrke aftager lineaert(!) med afstand. Max. ved dist<=50m */
- svar.dist_vol = 50/sqrt(SQR(viewx-x)+SQR(viewy-y)+SQR(viewz-z));
+ float dist = sqrt(SQR(viewx-x)+SQR(viewy-y)+SQR(viewz-z));
 
- if (svar.dist_vol > 1) svar.dist_vol=1;
+ svar.dist_vol = dist > 50 ? 50/dist : 1;
 
  if (viewpoint==4 || viewpoint==7) {
     cartvektor p_carr=get_carrier_pos();

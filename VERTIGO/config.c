@@ -173,6 +173,8 @@ static void check_config(void)
  if (!(viewdist >= 0.099 && viewdist <= 5.001))                     viewdist = 0.20;
  if (!(start_fuel_fraction >= 0 && start_fuel_fraction <= 1))       start_fuel_fraction = 1;
  if (!(time_of_day >= 0 && time_of_day <= 24))                      time_of_day = 12;
+ if (!(sidereal_time >= 0 && sidereal_time <= 24))                  sidereal_time = 6;
+ if (!(latitude >= -PI/2-0.001 && latitude <= PI/2+0.001))          latitude = 55.66*PI/180.0;
 
  /* Earlier versions saved zeros here when only the stick was calibrated */
  if (throttle_idle == throttle_mil) throttle_type = 0;

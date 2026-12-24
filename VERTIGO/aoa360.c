@@ -64,13 +64,27 @@ void init_aoa_data()
 
 
 
+static float to_table_range(float alpha)
+/* Returns the same angle in the range from 0 up to, but not including, 360 */
+{
+ if (alpha >= 360) alpha -= 360;
+ if (alpha < 0)    alpha += 360;
+
+ /* A tiny negative angle becomes exactly 360 when it is rounded to a float,
+    which is one element beyond the end of the tables */
+ if (!(alpha >= 0 && alpha < 360)) alpha = 0;
+
+ return alpha;
+}
+
+
+
 float cl_naca(float alpha)
 {
  int   idx1, idx2;
  float frac, cl1, cl2, cl;
 
- if (alpha >= 360) alpha -= 360;
- if (alpha < 0)    alpha += 360;
+ alpha = to_table_range(alpha);
 
  idx1 = (int)alpha;
  idx2 = idx1+1;
@@ -95,8 +109,7 @@ float cd_naca(float alpha)
  int   idx1, idx2;
  float frac, cd1, cd2, cd;
 
- if (alpha >= 360) alpha -= 360;
- if (alpha < 0)    alpha += 360;
+ alpha = to_table_range(alpha);
 
  idx1 = (int)alpha;
  idx2 = idx1+1;
@@ -118,8 +131,7 @@ float cm_naca(float alpha)
  int   idx1, idx2;
  float frac, cm1, cm2, cm;
 
- if (alpha >= 360) alpha -= 360;
- if (alpha < 0)    alpha += 360;
+ alpha = to_table_range(alpha);
 
  idx1 = (int)alpha;
  idx2 = idx1+1;

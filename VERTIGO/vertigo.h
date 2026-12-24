@@ -348,7 +348,9 @@ typedef struct {
    short color;
    int   fill;
    int   nedges;
-   float scr_coords[(maxnedges+1)*2]; /* Cutting by one plane adds one vertex */
+   /* Cutting a convex polygon by one plane adds at most one vertex. But some, as
+      the deck of the carrier, are not convex, and each edge may then give two. */
+   float scr_coords[maxnedges*2*2];
    float dist;
    } poly_scrcoord;
 
