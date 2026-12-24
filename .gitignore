@@ -7,8 +7,8 @@
 /VERTIGO/vertigo.exe
 /VERTIGO/vertigo
 /VERTIGO/Xvertigo
-/VERTIGO/OBJECTS/objwrite
-/VERTIGO/OBJECTS/objwrite.exe
+/VERTIGO/objects/objwrite
+/VERTIGO/objects/objwrite.exe
 /VERTIGO/vertigo-*/
 /VERTIGO/vertigo-*.tgz
 
@@ -18,4 +18,4 @@
 /VERTIGO/fdata*.log
 
 # DPMI host shipped with the original sources (overrides a global *.exe rule)
-!/VERTIGO/CWSDPMI.EXE
+!/VERTIGO/cwsdpmi.exe
