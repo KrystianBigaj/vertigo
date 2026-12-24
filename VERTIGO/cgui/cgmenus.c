@@ -137,6 +137,14 @@ void change_landscape() {
          }
          break;
  }
+
+ if (!StartUp) {
+   /* What stood on the old ground would now be below or above the new one */
+   extern void init_targets();
+
+   update_home_waypoint();
+   init_targets();
+ }
 }
 
 
@@ -220,7 +228,7 @@ void graphics_setup_window(void *data) {
   id2 = AddEditBox(DOWNLEFT, 30, "~Screen / window diagonal (inches)", FINT, 0, &cdiag);
   AddHandler(id2, catch_edit_geom, &st_data);
 
-  cvdist = viewdist*100;
+  cvdist = viewdist*100+0.5; /* Rounded: 0.29*100 may be 28.99, and saving that moved the eye closer each time */
   id3 = AddEditBox(DOWNLEFT, 30, "~Viewing distance (cm)            ", FINT, 0, &cvdist);
   AddHandler(id3, catch_edit_geom, &st_data);
 
@@ -322,6 +330,11 @@ static void cancel_calibration(void *data)
 
 
 
+/* The calibration follows what is selected in the "Controls" window behind it.
+   throttle_type and rudder_type only change when that window is closed, so a
+   throttle that had just been selected was skipped, and left without a range.
+   What is not selected keeps its old calibration. */
+
 void joyupdate(void *data) {
 	t_stdata *st_data = data;
   char str[128];
@@ -342,7 +355,7 @@ void joyupdate(void *data) {
              break;
 
     case  1: /* Ask for center position */
-             if (rudder_type==1)
+             if (rudsel==0)
 	             sprintf(str,"Center stick and rudder, then press [Fire] or [Continue]");
              else
 	             sprintf(str,"Center stick, then press [Fire] or [Continue]");
@@ -354,7 +367,7 @@ void joyupdate(void *data) {
              if (s->b[0]==1 || continue_calibrate) {
                 joyxzero=s->a[0];
                 joyyzero=s->a[1];
-                joy2xzero=s->a[2];
+                if (rudsel==0) joy2xzero=s->a[2];
                 calib_phase++;
              }
              break;
@@ -366,7 +379,7 @@ void joyupdate(void *data) {
              break;
 
     case  4: /* Ask for upper left position */
-             if (rudder_type==1)
+             if (rudsel==0)
 	             sprintf(str,"Move stick to upper left and push left pedal, then press [Fire] or [Continue]");
              else
 	             sprintf(str,"Move stick to upper left, then press [Fire] or [Continue]");
@@ -390,7 +403,7 @@ void joyupdate(void *data) {
              break;
 
     case  7: /* Ask for lower right position */
-             if (rudder_type==1)
+             if (rudsel==0)
 	             sprintf(str,"Move stick to lower right and push right pedal, then press [Fire] or [Continue]");
              else
 	             sprintf(str,"Move stick to lower right, then press [Fire] or [Continue]");
@@ -406,18 +419,17 @@ void joyupdate(void *data) {
 
                 diff=joyxzero-joyxlow;
                 if (diff > ( joyxhi-joyxzero))  diff=joyxhi-joyxzero; /* vaelg mindste */
+                /* No difference means that the stick was not moved. A gain of 0
+                   would only make it dead, so keep the old one. */
                 if (diff!=0) joyxgain=300/((float)diff);
-                else joyxgain=0;
 
                 diff=joyyzero-joyylow;
                 if (diff > ( joyyhi-joyyzero))  diff=joyyhi-joyyzero;
                 if (diff!=0) joyygain=300/((float)diff);
-                else joyygain=0;
 
                 diff=joy2xzero-joy2xlow;
                 if (diff > ( joy2xhi-joy2xzero))  diff=joy2xhi-joy2xzero;
-                if (diff!=0) joy2xgain=25/((float)diff);
-                else joy2xgain=0;
+                if (rudsel==0 && diff!=0) joy2xgain=25/((float)diff);
 
                 calib_phase++;
              }
@@ -440,11 +452,7 @@ void joyupdate(void *data) {
     case 21: /* Wait for button release */
              if (s->b[0]!=1) {
                 calib_phase++;
-                if (throttle_type!=1) {
-                   throttle_idle=0;
-                   throttle_mil=0;
-                   calib_phase+=6;
-                }
+                if (throtsel!=0) calib_phase+=6;
              }
              continue_calibrate=false;
              break;
@@ -829,7 +837,7 @@ void flight_options_window(void *data) {
 	
 	cmodel = current_model;
 	cloc   = start_loc_selection;
-	cfuel  = 100.0 * start_fuel_fraction;
+	cfuel  = 100.0 * start_fuel_fraction + 0.5; /* Rounded, or 57 percent is shown as 56 */
 	old_cfuel = cfuel;
 
 	winid=MkDialogue(ADAPTIVE, "Flight options", 0);
@@ -1060,6 +1068,7 @@ int main_menu_cgui(bool startup) {
   StartUp = startup;
   exitGUI      = false;
   wind_changed = false;
+  model_changed= false; /* Once set, it made each visit to the menu rebuild all instruments */
 
   if (startup) {
     int scx=0, scy=0;
