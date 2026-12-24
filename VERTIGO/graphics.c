@@ -1294,7 +1294,7 @@ void outside()
 		y=orgpos.y;
 		z=orgpos.z;
 	}
- draw_JBD();
+ if (world==EARTH) draw_JBD(); /* Part of the carrier */
 
  draw_bullets();
 

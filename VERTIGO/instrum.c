@@ -1012,7 +1012,7 @@ void pitch_ladder()
     textscrpos=scrpos3d(text3dpos);
     if (textscrpos.z==1) {
        if (i<10) ladderid[0]=48+i;
-       else ladderid[0]=38+i;
+       else ladderid[0]=48+18-i; /* Past the zenith it counts down again: 80, 70... */
        textout(active_page, font_med, ladderid, textscrpos.x,textscrpos.y, hud_blue);
     }
 
@@ -1083,7 +1083,7 @@ void pitch_ladder()
     textscrpos=scrpos3d(text3dpos);
     if (textscrpos.z==1) {
        if (i<10) ladderid[0]=48+i;
-       else ladderid[0]=38+i;
+       else ladderid[0]=48+18-i; /* Past the zenith it counts down again: 80, 70... */
        textout(active_page, font_med, ladderid, textscrpos.x,textscrpos.y, hud_red);
     }
 
@@ -2164,9 +2164,11 @@ void visual()                   /* Tegn cockpit,instrumenter og udsyn */
  setviewpoint();
  update_filters();
 
- if ( (!show_instruments) || (viewpoint != 0) )
+ /* The map hides both. Without the last altitude, the Lunar Module kept repeating
+    the same callout for as long as the map was shown. */
+ if ( (!show_instruments) || (viewpoint != 0) || show_map )
     refresh_instruments();
- if ( (!show_hud) || (viewpoint != 0) )
+ if ( (!show_hud) || (viewpoint != 0) || show_map )
     refresh_HUD();
 
  if (show_map) {
