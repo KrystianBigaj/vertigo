@@ -19,7 +19,7 @@ static bool first_call=true;
 
 /* in VERTIGO.C */
 extern int airfieldalt;
-extern int groundtype;
+extern short groundtype;
 extern int nwaypoints;
 extern waypoint waypointlst[maxnwaypoints];
 

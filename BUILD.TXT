@@ -1,0 +1,102 @@
+Vertigo 0.26 for Windows and Linux, OpenGL version
+==================================================
+
+This is the DOS game by Anton Norup Soerensen (GNU GPL version 2), changed to
+build with current compilers and to draw with OpenGL 3.3. The flight model,
+the aircraft and the scenery are the original ones.
+
+
+Windows
+-------
+Needs Visual Studio 2022 or 2026 with "Desktop development with C++".
+No other libraries are needed.
+
+Open Vertigo.sln, select Release and x64, and press F5. Or from PowerShell:
+
+  & "C:\Program Files\Microsoft Visual Studio\18\Community\MSBuild\Current\Bin\amd64\MSBuild.exe" Vertigo.sln /p:Configuration=Release /p:Platform=x64
+
+The program is written to build\Release\Vertigo.exe.
+
+
+Linux
+-----
+Needs gcc (8 or newer) or clang, make, pkg-config and SDL 2 (2.0.16 or newer):
+
+  Debian, Ubuntu    sudo apt install gcc make pkgconf libsdl2-dev
+  Fedora            sudo dnf install gcc make pkgconf SDL2-devel
+  Arch              sudo pacman -S gcc make pkgconf sdl2
+
+  make              writes build/linux/vertigo
+  make run          builds and starts it
+  make debug        writes build/linux-debug/vertigo, which stops with a
+                    report at errors such as reading outside of an array
+
+The makefile inside of the VERTIGO directory is the original one, for DOS and
+for Linux with Allegro 4.0 and CGUI.
+
+In WSL, Mesa may draw without the graphics card, which is slow in a large
+window. This makes it use the card:  GALLIUM_DRIVER=d3d12 make run
+
+
+Run
+---
+  vertigo [-fullscreen] [-nosound]
+
+The program finds the data files in the VERTIGO directory by itself. To move
+the game elsewhere, put the program in a copy of the VERTIGO directory.
+
+  Alt+Enter      Full screen on and off
+  Mouse          Stick, the left button fires
+  F1 - F4        Throttle: idle, less, more, full (again: afterburner)
+  Z, X, C        Rudder: left, centre, right
+  P              Pause. Also when the window loses the focus.
+  Esc            Main menu
+
+The other keys are listed in VERTIGO/keys.txt and in Help / Keys. The settings
+are saved in VERTIGO/ver_cfg.gcc, in the same format on both systems; delete
+the file to get the defaults back.
+
+A joystick has to be connected when the game starts, and is then selected in
+Program Setup / Controls. On Linux, the third axis is the throttle, or the
+rudder when there is a fourth, which then is the throttle. A game pad steers
+with the left stick, and with the right one for the rudder.
+
+
+How the port is organized
+-------------------------
+VERTIGO/platform takes the place of the Allegro and CGUI libraries:
+
+  allegro.h, cgui.h   The parts of these libraries that the game uses
+  djgpp_compat.h      Included in front of each source file of the game
+  plat_main.c         Input queues, timer, screen setup, startup
+  plat_gfx.c          Lines, polygons, text and fonts, turned into triangles
+  plat_gl.c           Draws the triangles with OpenGL
+  plat_gui.c          Menus and dialogs
+  plat_sound.c        Mixer
+  plat_joystick.c     Used instead of joystick.c
+  plat_win32.c        Window, input, sound device: Windows
+  plat_sdl.c          The same with SDL 2: Linux
+
+Code of the game that is only for this version is inside #ifdef OPENGL_PORT.
+
+
+What was changed (December 2026)
+--------------------------------
+Changed for 64 bits, OpenGL and current compilers:
+  vertigo.c, vertigo.h, keyinp.c, keyinp.h, config.c, mtable.c, mymath.h,
+  carrier.c, cgui/cgmenus.c, fltmodel.c, instrum.c
+  graphics.c, polygrap.c, polygrap.h: polygons are cut only by the plane in
+  front of the eye, in floating point, and the rest is left to OpenGL. The
+  outside view fills the whole window, also when it is wider than 4:3.
+
+Errors of the original corrected:
+  blt_inst.c, instrum.c, carrier.c, sound.c, vertigo.c
+               Text buffers were too short.
+  blt_inst.c   Changing from one jet to another after flying a propeller plane
+               released the same bitmap twice.
+  cgmenus.c    Cancelling the joystick calibration lost the old calibration.
+  graphics.c   Reading beyond the end of a table when drawing the landscape.
+  map.c        Read a 16 bit variable as if it had 32 bits.
+
+The file names are in lower case now, as the sources always expected. The
+original makefiles have not been tried with the changed files.

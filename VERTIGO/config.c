@@ -1,4 +1,4 @@
-#if !defined(LINUX) && !defined(_WIN32)
+#if !defined(LINUX) && !defined(OPENGL_PORT)
 #  include <dos.h>
 #endif
 

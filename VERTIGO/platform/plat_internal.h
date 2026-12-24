@@ -1,5 +1,5 @@
 /*
-    Windows/OpenGL port of the Vertigo flight simulator.
+    OpenGL port of the Vertigo flight simulator.
     Shared between the plat_*.c files, not for use by the game itself.
 
     This program is free software; you can redistribute it and/or modify
@@ -11,18 +11,14 @@
 #ifndef PLAT_INTERNAL_H
 #define PLAT_INTERNAL_H
 
-#define WIN32_LEAN_AND_MEAN
-#define NOMINMAX
-#define BITMAP  WindowsBitmap         /* Names that Allegro or CGUI use too */
-#define EndMenu WindowsEndMenu
-#include <windows.h>
-#undef BITMAP
-#undef EndMenu
-#undef TRUE
-#undef FALSE
-
 #include "djgpp_compat.h"
 #include "allegro.h"
+
+#ifdef _WIN32
+#  define strcasecmp _stricmp
+#else
+#  include <strings.h>
+#endif
 
 /* ---------- plat_gfx.c ---------- */
 
@@ -53,13 +49,11 @@ typedef struct Layer {
   float         brightness;
 } Layer;
 
-int  gl_init(HWND window);
+int  gl_init(void);                                 /* The context has to be current */
 void gl_shutdown(void);
 void gl_present(const Layer *layers, int nlayers, int width, int height);
 
-/* ---------- plat_window.c ---------- */
-
-extern HWND main_window;
+/* ---------- plat_main.c ---------- */
 
 typedef struct MouseEvent {
   enum { MOUSE_DOWN, MOUSE_UP, MOUSE_WHEEL } type;
@@ -67,14 +61,12 @@ typedef struct MouseEvent {
   int  wheel;
 } MouseEvent;
 
-int  open_main_window(void);
 void pump_messages(void);
 void poll_timers(void);
-void window_size(int *w, int *h);
 void screen_transform(float *scale, float *offset_x, float *offset_y);
 void present_screen(void);
 
-/* What to call when Windows wants the window redrawn. NULL shows the last frame. */
+/* What to call when the window has to be redrawn. NULL shows the last frame. */
 void set_repaint_proc(void (*proc)(void));
 
 /* While the GUI is active, mouse events are queued and the cursor is shown */
@@ -82,12 +74,67 @@ void set_gui_input(int active);
 int  next_mouse_event(MouseEvent *event);
 void mouse_window_pos(int *x, int *y);
 
+/* What the system layer reports, from within sys_pump() */
+void key_event(int key, int shifts);                /* KEY_*, KB_*_FLAG */
+void mouse_move_event(int x, int y);                /* Window pixels */
+void mouse_button_event(int button, int down, int x, int y);   /* 1 left, 2 right */
+void mouse_wheel_event(int clicks);
+void focus_event(int gained);
+void close_event(void);
+void repaint_event(void);
+void toggle_fullscreen(void);
+
 /* ---------- plat_sound.c ---------- */
 
+#define OUTPUT_RATE 44100
+
+/* Called by the system layer, holding the sound lock: 16 bit stereo */
+void mix_audio(short *out, int frames);
 void shutdown_sound(void);
 
 /* ---------- plat_joystick.c ---------- */
 
+typedef struct JoystickState {
+  float x, y, rudder, throttle;                     /* -1 to 1 */
+  int   has_rudder, has_throttle;
+  int   buttons;                                    /* One bit for each */
+} JoystickState;
+
 void init_joystick_defaults(void);
+
+/* ---------- The system layer: plat_win32.c or plat_sdl.c ---------- */
+
+int          sys_init(void);
+void         sys_shutdown(void);
+void         sys_program_directory(char *path, int size);
+void         sys_message(const char *text);
+
+unsigned int sys_msec(void);                        /* Starts again from 0 at 2^32 */
+double       sys_seconds(void);                     /* Precise */
+void         sys_sleep(int msec);
+
+/* Opens a hidden window with an OpenGL 3.3 core context.
+   Returns 0 with a reason in allegro_error if that fails. */
+int          sys_open_window(void);
+void         sys_show_window(void);
+void         sys_close_window(void);
+void         sys_pump(void);
+void         sys_window_size(int *w, int *h);       /* Pixels */
+void         sys_set_fullscreen(int on);
+void         sys_set_cursor(int visible, int confined);
+void         sys_move_cursor(int x, int y);
+
+void        *sys_gl_function(const char *name);
+void         sys_swap_buffers(void);
+void         sys_swap_interval(int interval);
+int          sys_refresh_rate(void);                /* Of the monitor with the window, 0 if unknown */
+
+int          sys_open_sound(void);                  /* As sys_open_window */
+void         sys_close_sound(void);
+void         sys_lock_sound(void);
+void         sys_unlock_sound(void);
+extern const char sys_sound_name[], sys_sound_description[];
+
+int          sys_read_joystick(JoystickState *state);   /* 0 if there is none */
 
 #endif

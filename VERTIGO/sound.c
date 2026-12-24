@@ -119,7 +119,7 @@ void init_sound()
   printf("\nAttempting to initialize sound card.\n\r");
   #endif
   if (install_sound(digicard, midicard, NULL) != 0) {
-     char text[255];
+     char text[400];
      sprintf(text,"\nError initialising sound system.\n%s\n Fix it, or add -nosound in call to continue.", allegro_error);
      warningmessage(text);
      sound_on = false;
@@ -143,7 +143,7 @@ void init_sound()
      if (!sound_item[i]) {
         char text[255];
 
-        sprintf(text,"Error reading sample: %s", filenames[i]);
+        snprintf(text, sizeof(text), "Error reading sample: %s", filenames[i]);
         if (i==0) strcat(text,"\nYou probably forgot to use the 'pkunzip -d' option when unpacking.");
         errormessage(text);
      }

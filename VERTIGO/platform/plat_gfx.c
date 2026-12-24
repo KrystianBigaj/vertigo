@@ -1,5 +1,5 @@
 /*
-    Windows/OpenGL port of the Vertigo flight simulator.
+    OpenGL port of the Vertigo flight simulator.
     Drawing primitives. Everything is turned into triangles.
 
     This program is free software; you can redistribute it and/or modify
@@ -620,7 +620,7 @@ DATAFILE *find_datafile_object(const DATAFILE *dat, const char *name)
 {
   int i;
   for (i = 0; dat[i].type; i++)
-    if (!_stricmp(dat[i].name, name)) return (DATAFILE *)(dat + i);
+    if (!strcasecmp(dat[i].name, name)) return (DATAFILE *)(dat + i);
   return NULL;
 }
 

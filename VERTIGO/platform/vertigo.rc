@@ -1,6 +1,6 @@
 #include <winver.h>
 
-1 ICON "../HARRIER.ICO"
+1 ICON "../harrier.ico"
 
 VS_VERSION_INFO VERSIONINFO
 FILEVERSION     0,26,0,0

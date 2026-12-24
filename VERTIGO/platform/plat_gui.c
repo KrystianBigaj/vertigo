@@ -1,5 +1,5 @@
 /*
-    Windows/OpenGL port of the Vertigo flight simulator.
+    OpenGL port of the Vertigo flight simulator.
     A small dialog toolkit with the interface of CGUI, for the menus.
 
     This program is free software; you can redistribute it and/or modify
@@ -12,8 +12,6 @@
 #include "cgui.h"
 
 #include <ctype.h>
-#include <mmsystem.h>
-#include <stdio.h>
 
 #define DIALOG_PAD   10
 #define BORDER_PAD   7
@@ -88,9 +86,9 @@ typedef struct Item {
 } Item;
 
 typedef struct Event {
-  GuiProc proc;
-  void   *data;
-  DWORD   due;
+  GuiProc      proc;
+  void        *data;
+  unsigned int due;
 } Event;
 
 static BITMAP     *canvas;
@@ -220,7 +218,7 @@ static Widget *new_widget(WidgetType type, int pos, const char *text)
   w->type = type;
   w->pos  = pos;
   w->font = current_font;
-  w->text = _strdup(text ? text : "");
+  w->text = strdup(text ? text : "");
   return w;
 }
 
@@ -250,7 +248,7 @@ static void refresh_widget(Widget *w)
     char text[256] = "";
     w->text_proc(w->data, text);
     free(w->text);
-    w->text = _strdup(text);
+    w->text = strdup(text);
   }
   if (w->type == EDIT) format_edit(w);
   for (child = w->first; child; child = child->next) refresh_widget(child);
@@ -358,7 +356,7 @@ void GenEvent(GuiProc proc, void *data, int msec, int unused)
   if (nevents == MAX_EVENTS) return;
   events[nevents].proc = proc;
   events[nevents].data = data;
-  events[nevents].due  = timeGetTime() + msec;
+  events[nevents].due  = sys_msec() + msec;
   nevents++;
 }
 
@@ -549,11 +547,11 @@ int AddTextBox(int pos, const char *text, int width, int lines, int style)
   w->width     = width;
   w->style     = style;
   w->max_lines = lines;
-  w->file      = style & TB_TEXTFILE ? read_text_file(text) : _strdup(text);
+  w->file      = style & TB_TEXTFILE ? read_text_file(text) : strdup(text);
   if (!w->file) {
-    char message[MAX_PATH];
+    char message[300];
     snprintf(message, sizeof(message), "Cannot read %s", text);
-    w->file = _strdup(message);
+    w->file = strdup(message);
   }
   for (p = w->file; *p; p++)
     if (*p == '\n') n++;
@@ -807,7 +805,7 @@ static void layout_all(void)
   Dialog *d;
   int     w, h, pass;
 
-  window_size(&w, &h);
+  sys_window_size(&w, &h);
   if (w < 1) w = 1;
   if (h < 1) h = 1;
   canvas_scale = (float)(w / 700 < h / 480 ? w / 700 : h / 480);
@@ -944,7 +942,7 @@ static void draw_widget(const Widget *w, const Dialog *d)
     if (focus) {
       focus_mark(bx, w->y, bw, w->h);
       if (edit_fresh) box(bx + 4, center - 1, length, th + 2, col_select);
-      else if (timeGetTime() / 500 % 2) box(bx + 4 + length, center - 1, 1, th + 2, col_text);
+      else if (sys_msec() / 500 % 2) box(bx + 4 + length, center - 1, 1, th + 2, col_text);
     }
     textout(canvas, w->font, w->edit, bx + 4.0f, (float)center,
             focus && edit_fresh ? col_select_text : color);
@@ -1062,7 +1060,7 @@ static void draw_gui(void)
   layers[1].scale      = canvas_scale;
   layers[1].offset_x   = 0;
   layers[1].offset_y   = 0;
-  window_size(&w, &h);
+  sys_window_size(&w, &h);
   gl_present(layers, 2, w, h);
 }
 
@@ -1523,7 +1521,7 @@ static void handle_key(int key)
 
 static void run_events(void)
 {
-  DWORD now = timeGetTime();
+  unsigned int now = sys_msec();
   int   i = 0;
 
   while (i < nevents) {

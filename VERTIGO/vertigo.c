@@ -21,7 +21,7 @@
 
 #include <stdio.h>
 #include <math.h>
-#if !defined(LINUX) && !defined(_WIN32)
+#if !defined(LINUX) && !defined(OPENGL_PORT)
 #  include <bios.h>
 #else
 #  include <string.h>
@@ -46,7 +46,7 @@
 #  include "cgui/cgmenus.h"
 #endif
 
-#if !defined(LINUX) && !defined(_WIN32)
+#if !defined(LINUX) && !defined(OPENGL_PORT)
 #  include <pc.h>
 #endif
 #define  rnd(a)        random() % (int) a
@@ -389,7 +389,7 @@ bool engineering_mode = false;
 
 // For logging of flight data
 bool logging = FALSE;
-char logname[12];
+char logname[24];
 logstr logdata;
 float next_log_time, start_log_time;
 float log_period = 1.0; // Seconds
@@ -440,7 +440,7 @@ void warningmessage(char *text)
 {
  #ifdef MGUI
  mgwarning(text);
-#elif defined(_WIN32)
+#elif defined(OPENGL_PORT)
  allegro_message("%s", text);
 #else
  printf(text);
@@ -454,7 +454,7 @@ void errormessage(char *text)
 {
  #ifdef MGUI
  mgerror(text);
-#elif defined(_WIN32)
+#elif defined(OPENGL_PORT)
  allegro_message("%s", text);
  errorexit(1);
 #else
@@ -582,7 +582,7 @@ int setup_graph()
 
 void check_equip()
 {
-#if !defined(LINUX) && !defined(_WIN32)
+#if !defined(LINUX) && !defined(OPENGL_PORT)
 
  #define CO_PROCESSOR_MASK 0x0002
 
@@ -853,7 +853,7 @@ printf("%s missing, so we start configuring.\n", cnf_file);
 #endif
  if (analog_status & 3) {
     stick_type=0;
-#ifdef _WIN32
+#ifdef OPENGL_PORT
     mouse_active=true; /* There is always a mouse */
 #endif
  }
@@ -1011,7 +1011,7 @@ printf("%s missing, so we start configuring.\n", cnf_file);
  clock_set_name(14,"Instruments");
 #endif
 
-#ifndef _WIN32 /* The clock does not stop while the joystick is read */
+#ifndef OPENGL_PORT /* The clock does not stop while the joystick is read */
  if (joystick_active) { /* Joystick */
     /* Find ud af, hvor lang tid det tager at laese joystick */
     /* Er korrektion ordentligt maskin-uafhaengig? */
@@ -1114,7 +1114,7 @@ void Pause(int msec)
  if (msec_running==true)
      rest(msec);
  else
-  #ifdef _WIN32
+  #ifdef OPENGL_PORT
      rest(msec);
   #elif !defined(LINUX)
      delay(msec);
@@ -1125,7 +1125,7 @@ void Pause(int msec)
 
 
 
-#ifdef _WIN32
+#ifdef OPENGL_PORT
 void close_window(void)
 /* The player closes the window */
 {
@@ -1182,7 +1182,7 @@ void write_log()
 		logdata.tas, logdata.ias, logdata.mach,
 		logdata.AoA, logdata.yaw,
 		logdata.acc_front, logdata.acc_left, logdata.acc_top );
-	fprintf(log_fp, text);
+	fprintf(log_fp, "%s", text);
 	nlogentries++;
 	next_log_time = start_log_time + nlogentries * log_period / 3600.0;
 }
@@ -1474,18 +1474,18 @@ int main(int argc, char *argv[])
 
  for (i=1; i<argc; i++) {
    if (!strcmp(argv[i],"-nosound")) set_nosound();
-#ifdef _WIN32
+#ifdef OPENGL_PORT
    if (!strcmp(argv[i],"-fullscreen")) set_fullscreen(1);
 #endif
  }
 
-#ifdef _WIN32
+#ifdef OPENGL_PORT
  set_window_close_hook(close_window);
 #endif
 
  if (init() != 0) return(1);
 
-#ifdef _WIN32
+#ifdef OPENGL_PORT
  set_flight_input(1, mouse_active);
 #endif
 
@@ -1595,7 +1595,7 @@ int main(int argc, char *argv[])
    }
 
  } // endwhile !crash
-#ifdef _WIN32
+#ifdef OPENGL_PORT
  set_flight_input(0, 0);
 #endif
  engine_sound(false);

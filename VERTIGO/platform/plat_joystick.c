@@ -1,6 +1,6 @@
 /*
-    Windows/OpenGL port of the Vertigo flight simulator.
-    Joystick. Replaces JOYSTICK.C, which reads the PC game port directly.
+    OpenGL port of the Vertigo flight simulator.
+    Joystick. Replaces joystick.c, which reads the PC game port directly.
 
     This program is free software; you can redistribute it and/or modify
     it under the terms of the GNU General Public License as published by
@@ -9,8 +9,6 @@
 */
 
 #include "plat_internal.h"
-
-#include <mmsystem.h>
 
 #include "../joystick.h"
 
@@ -25,11 +23,7 @@ extern float joyxgain, joyygain, joy2xgain;
 
 STICK s[1];
 
-static JOYCAPS caps;
-static int     device = -1;
-static DWORD   last_search;
-
-/* Works for a joystick that Windows has calibrated, until the player
+/* Works for a joystick that the system has calibrated, until the player
    uses the calibration of the game */
 void init_joystick_defaults(void)
 {
@@ -43,61 +37,42 @@ void init_joystick_defaults(void)
   throttle_mil  = 0;
 }
 
-static void find_device(void)
+static Ushort scale_axis(float value)
 {
-  JOYINFOEX info;
-  UINT      i, n = joyGetNumDevs();
-
-  if (last_search && timeGetTime() - last_search < 1000) return;    /* This is slow */
-  last_search = timeGetTime();
-  for (i = 0; i < n; i++) {
-    info.dwSize  = sizeof(info);
-    info.dwFlags = JOY_RETURNALL;
-    if (joyGetPosEx(i, &info) == JOYERR_NOERROR &&
-        joyGetDevCaps(i, &caps, sizeof(caps)) == JOYERR_NOERROR) {
-      device = i;
-      return;
-    }
-  }
-}
-
-static Ushort scale_axis(DWORD value, UINT low, UINT high)
-{
-  if (high <= low || value <= low) return 0;
-  if (value >= high) return AXIS_MAX;
-  return (Ushort)((unsigned long long)(value - low) * AXIS_MAX / (high - low));
+  if (value <= -1) return 0;
+  if (value >= 1)  return AXIS_MAX;
+  return (Ushort)((value + 1) * AXIS_CENTER + 0.5f);
 }
 
 /* Returns the channels in the mask that do not work, one bit for each */
 unsigned int readjoy(STICK *stick, int joymask)
 {
-  JOYINFOEX info;
-  int       i, working = 3;
+  static unsigned int last_search;
+  static int          found;
+  JoystickState       state = {0};
+  int                 i, working = 3;
 
   memset(stick, 0, sizeof(*stick));
   stick->a[0] = stick->a[1] = stick->a[2] = AXIS_CENTER;
   stick->a[3] = AXIS_MAX;
-  if (device < 0) find_device();
-  if (device < 0) return joymask;
 
-  info.dwSize  = sizeof(info);
-  info.dwFlags = JOY_RETURNALL;
-  if (joyGetPosEx(device, &info) != JOYERR_NOERROR) {
-    device = -1;                                     /* Unplugged */
-    return joymask;
-  }
+  /* Looking for one is slow, so do not do it each frame */
+  if (!found && last_search && sys_msec() - last_search < 1000) return joymask;
+  last_search = sys_msec();
+  found       = sys_read_joystick(&state);
+  if (!found) return joymask;
 
-  stick->a[0] = scale_axis(info.dwXpos, caps.wXmin, caps.wXmax);
-  stick->a[1] = scale_axis(info.dwYpos, caps.wYmin, caps.wYmax);
-  if (caps.wCaps & JOYCAPS_HASR) {
-    stick->a[2] = scale_axis(info.dwRpos, caps.wRmin, caps.wRmax);
+  stick->a[0] = scale_axis(state.x);
+  stick->a[1] = scale_axis(state.y);
+  if (state.has_rudder) {
+    stick->a[2] = scale_axis(state.rudder);
     working |= 4;
   }
-  if (caps.wCaps & JOYCAPS_HASZ) {
-    stick->a[3] = scale_axis(info.dwZpos, caps.wZmin, caps.wZmax);
+  if (state.has_throttle) {
+    stick->a[3] = scale_axis(state.throttle);
     working |= 8;
   }
-  for (i = 0; i < 4; i++) stick->b[i] = (info.dwButtons >> i) & 1;
+  for (i = 0; i < 4; i++) stick->b[i] = (state.buttons >> i) & 1;
 
   return joymask & ~working;
 }

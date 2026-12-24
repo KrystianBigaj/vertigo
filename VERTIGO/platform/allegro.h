@@ -1,9 +1,9 @@
 /*
-    Windows/OpenGL port of the Vertigo flight simulator.
+    OpenGL port of the Vertigo flight simulator.
 
     This is NOT the Allegro library. It declares the small part of the
-    Allegro 4 API that Vertigo uses, implemented on top of Win32, OpenGL 3.3
-    and waveOut by the plat_*.c files in this directory.
+    Allegro 4 API that Vertigo uses, implemented by the plat_*.c files in this
+    directory on top of OpenGL 3.3 and Win32 or SDL 2.
 
     This program is free software; you can redistribute it and/or modify
     it under the terms of the GNU General Public License as published by
@@ -28,7 +28,7 @@ void allegro_exit(void);
 void allegro_message(const char *format, ...);
 #define END_OF_MAIN()
 
-/* Called from the message pump when the user closes the window */
+/* Called when the user closes the window */
 void set_window_close_hook(void (*proc)(void));
 
 /* Port specific: start in borderless fullscreen (Alt+Enter toggles) */

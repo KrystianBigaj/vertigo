@@ -1,5 +1,5 @@
 /*
-    Windows/OpenGL port of the Vertigo flight simulator.
+    OpenGL port of the Vertigo flight simulator.
     OpenGL 3.3 core renderer: one shader, one vertex buffer, multisampling.
 
     The game sorts its polygons by distance itself, so there is no depth
@@ -13,38 +13,63 @@
 
 #include "plat_internal.h"
 
-#include <GL/gl.h>
 #include <stddef.h>
-#include <stdio.h>
+#include <stdint.h>
 
-/* ---------- Things newer than the OpenGL 1.1 of the Windows SDK ---------- */
+/* ---------- The part of OpenGL that is used ---------- */
 
+/* Declared here because the headers differ between systems. All functions
+   are looked up when the game starts. */
+
+typedef unsigned int  GLenum, GLuint, GLbitfield;
+typedef int           GLint, GLsizei;
+typedef unsigned char GLboolean;
+typedef float         GLfloat;
+
+#ifdef _WIN32
+#  define GL_CALL __stdcall
+#else
+#  define GL_CALL
+#endif
+
+#define GL_FALSE                 0
+#define GL_TRUE                  1
+#define GL_TRIANGLES             0x0004
+#define GL_CULL_FACE             0x0B44
+#define GL_DEPTH_TEST            0x0B71
+#define GL_UNSIGNED_BYTE         0x1401
+#define GL_FLOAT                 0x1406
+#define GL_NEAREST               0x2600
+#define GL_COLOR_BUFFER_BIT      0x4000
+#define GL_RGBA8                 0x8058
+#define GL_MULTISAMPLE           0x809D
 #define GL_ARRAY_BUFFER          0x8892
 #define GL_STREAM_DRAW           0x88E0
 #define GL_FRAGMENT_SHADER       0x8B30
 #define GL_VERTEX_SHADER         0x8B31
 #define GL_COMPILE_STATUS        0x8B81
 #define GL_LINK_STATUS           0x8B82
-#define GL_FRAMEBUFFER           0x8D40
 #define GL_READ_FRAMEBUFFER      0x8CA8
 #define GL_DRAW_FRAMEBUFFER      0x8CA9
-#define GL_RENDERBUFFER          0x8D41
-#define GL_COLOR_ATTACHMENT0     0x8CE0
 #define GL_FRAMEBUFFER_COMPLETE  0x8CD5
+#define GL_COLOR_ATTACHMENT0     0x8CE0
+#define GL_FRAMEBUFFER           0x8D40
+#define GL_RENDERBUFFER          0x8D41
 #define GL_MAX_SAMPLES           0x8D57
-#define GL_MULTISAMPLE           0x809D
-
-#define WGL_CONTEXT_MAJOR_VERSION_ARB    0x2091
-#define WGL_CONTEXT_MINOR_VERSION_ARB    0x2092
-#define WGL_CONTEXT_PROFILE_MASK_ARB     0x9126
-#define WGL_CONTEXT_CORE_PROFILE_BIT_ARB 0x0001
 
 #define GL_FUNCTIONS(X) \
+  X(void,   glViewport,             (GLint x, GLint y, GLsizei w, GLsizei h)) \
+  X(void,   glClearColor,           (GLfloat r, GLfloat g, GLfloat b, GLfloat a)) \
+  X(void,   glClear,                (GLbitfield mask)) \
+  X(void,   glEnable,               (GLenum what)) \
+  X(void,   glDisable,              (GLenum what)) \
+  X(void,   glGetIntegerv,          (GLenum what, GLint *value)) \
+  X(void,   glDrawArrays,           (GLenum mode, GLint first, GLsizei count)) \
   X(void,   glGenVertexArrays,      (GLsizei n, GLuint *ids)) \
   X(void,   glBindVertexArray,      (GLuint id)) \
   X(void,   glGenBuffers,           (GLsizei n, GLuint *ids)) \
   X(void,   glBindBuffer,           (GLenum target, GLuint id)) \
-  X(void,   glBufferData,           (GLenum target, ptrdiff_t size, const void *data, GLenum usage)) \
+  X(void,   glBufferData,           (GLenum target, intptr_t size, const void *data, GLenum usage)) \
   X(void,   glEnableVertexAttribArray, (GLuint index)) \
   X(void,   glVertexAttribPointer,  (GLuint index, GLint size, GLenum type, GLboolean normalized, GLsizei stride, const void *offset)) \
   X(GLuint, glCreateShader,         (GLenum type)) \
@@ -70,12 +95,9 @@
   X(void,   glRenderbufferStorageMultisample, (GLenum target, GLsizei samples, GLenum format, GLsizei w, GLsizei h))
 
 #define DECLARE_FUNCTION(ret, name, args) \
-  typedef ret (APIENTRY *name##_type) args; \
+  typedef ret (GL_CALL *name##_type) args; \
   static name##_type name;
 GL_FUNCTIONS(DECLARE_FUNCTION)
-
-typedef HGLRC (WINAPI *create_context_type)(HDC dc, HGLRC share, const int *attributes);
-typedef BOOL  (WINAPI *swap_interval_type)(int interval);
 
 /* ---------- State ---------- */
 
@@ -84,15 +106,12 @@ typedef struct GpuVertex {
   unsigned int color;
 } GpuVertex;
 
-static HWND   gl_window;
-static HDC    gl_dc;
-static HGLRC  gl_context;
+static int    ready;
 static GLuint program, vertex_array, vertex_buffer, framebuffer, renderbuffer;
 static GLint  scale_location, samples;
 static int    buffer_w, buffer_h;
 static GpuVertex *staging;
 static int        staging_capacity;
-static swap_interval_type swap_interval;
 static double     frame_time = 1.0 / 60;      /* Seconds a frame should be shown */
 
 static const char vertex_source[] =
@@ -139,44 +158,12 @@ static int compile_shader(GLenum type, const char *source)
   return 1;
 }
 
-int gl_init(HWND window)
+int gl_init(void)
 {
-  static const int attributes[] = {
-    WGL_CONTEXT_MAJOR_VERSION_ARB, 3,
-    WGL_CONTEXT_MINOR_VERSION_ARB, 3,
-    WGL_CONTEXT_PROFILE_MASK_ARB, WGL_CONTEXT_CORE_PROFILE_BIT_ARB,
-    0
-  };
-  PIXELFORMATDESCRIPTOR pfd = {0};
-  HGLRC                 basic;
-  create_context_type   create_context;
-  int                   format;
-  GLint                 ok;
-
-  gl_window    = window;
-  gl_dc        = GetDC(window);
-  pfd.nSize    = sizeof(pfd);
-  pfd.nVersion = 1;
-  pfd.dwFlags  = PFD_DRAW_TO_WINDOW | PFD_SUPPORT_OPENGL | PFD_DOUBLEBUFFER;
-  pfd.iPixelType = PFD_TYPE_RGBA;
-  pfd.cColorBits = 32;
-  format = ChoosePixelFormat(gl_dc, &pfd);
-  if (!format || !SetPixelFormat(gl_dc, format, &pfd))
-    return fail("No suitable OpenGL pixel format.");
-
-  /* A plain context is needed to ask for a modern one */
-  basic = wglCreateContext(gl_dc);
-  if (!basic || !wglMakeCurrent(gl_dc, basic))
-    return fail("Cannot create an OpenGL context.");
-  create_context = (create_context_type)wglGetProcAddress("wglCreateContextAttribsARB");
-  gl_context     = create_context ? create_context(gl_dc, NULL, attributes) : NULL;
-  wglMakeCurrent(NULL, NULL);
-  wglDeleteContext(basic);
-  if (!gl_context || !wglMakeCurrent(gl_dc, gl_context))
-    return fail("OpenGL 3.3 is not supported by the graphics driver.");
+  GLint ok;
 
 #define LOAD_FUNCTION(ret, name, args) \
-  if (!(name = (name##_type)wglGetProcAddress(#name))) \
+  if (!(name = (name##_type)sys_gl_function(#name))) \
     return fail("Missing OpenGL function: " #name);
   GL_FUNCTIONS(LOAD_FUNCTION)
 
@@ -207,21 +194,14 @@ int gl_init(HWND window)
   glDisable(GL_DEPTH_TEST);
   glDisable(GL_CULL_FACE);
 
-  swap_interval = (swap_interval_type)wglGetProcAddress("wglSwapIntervalEXT");
+  buffer_w = buffer_h = 0;
+  ready    = 1;
   return 1;
 }
 
 void gl_shutdown(void)
 {
-  if (gl_context) {
-    wglMakeCurrent(NULL, NULL);
-    wglDeleteContext(gl_context);
-    gl_context = NULL;
-  }
-  if (gl_dc) {
-    ReleaseDC(gl_window, gl_dc);
-    gl_dc = NULL;
-  }
+  ready = 0;                                    /* The objects go with the context */
   free(staging);
   staging = NULL;
   staging_capacity = 0;
@@ -235,21 +215,15 @@ void gl_shutdown(void)
    the gun sights when it is below 10 msec. */
 static void update_swap_interval(void)
 {
-  static HMONITOR last_monitor;
-  HMONITOR        monitor = MonitorFromWindow(gl_window, MONITOR_DEFAULTTONEAREST);
-  MONITORINFOEX   info = { .cbSize = sizeof(info) };
-  DEVMODE         mode = { .dmSize = sizeof(mode) };
-  int             refresh = 60, interval;
+  static int last_refresh = -1;
+  int        refresh = sys_refresh_rate(), interval;
 
-  if (monitor == last_monitor) return;
-  last_monitor = monitor;
-  if (GetMonitorInfo(monitor, (MONITORINFO *)&info) &&
-      EnumDisplaySettings(info.szDevice, ENUM_CURRENT_SETTINGS, &mode))
-    refresh = (int)mode.dmDisplayFrequency;
-  if (refresh < 30) refresh = 60;             /* 0 and 1 mean "default" */
-  interval = refresh > 90 ? (refresh + 30) / 60 : 1;
+  if (refresh == last_refresh) return;
+  last_refresh = refresh;
+  if (refresh < 30) refresh = 60;             /* Unknown */
+  interval   = refresh > 90 ? (refresh + 30) / 60 : 1;
   frame_time = (double)interval / refresh;
-  if (swap_interval) swap_interval(interval);
+  sys_swap_interval(interval);
 }
 
 /* The settings of the display driver may turn off waiting for the monitor.
@@ -257,20 +231,12 @@ static void update_swap_interval(void)
    nothing left to do, as it aims a little below the time of a frame. */
 static void limit_frame_rate(void)
 {
-  static LONGLONG last;
-  LARGE_INTEGER   now, frequency;
-  LONGLONG        due;
+  static double last;
+  double        due = last + frame_time * 0.96, now;
 
-  QueryPerformanceFrequency(&frequency);
-  QueryPerformanceCounter(&now);
-  due = last + (LONGLONG)(frame_time * 0.96 * frequency.QuadPart);
-  while (now.QuadPart < due) {
-    LONGLONG msec = (due - now.QuadPart) * 1000 / frequency.QuadPart;
-    if (msec > 1) Sleep((DWORD)(msec - 1));
-    else          YieldProcessor();
-    QueryPerformanceCounter(&now);
-  }
-  last = now.QuadPart;
+  while ((now = sys_seconds()) < due)
+    sys_sleep(due - now > 0.002 ? (int)((due - now) * 1000) - 1 : 0);
+  last = now;
 }
 
 static void resize_buffers(int width, int height)
@@ -302,8 +268,8 @@ void gl_present(const Layer *layers, int nlayers, int width, int height)
   int i, j, total = 0;
   GpuVertex *out;
 
-  if (!gl_context || width <= 0 || height <= 0) {
-    Sleep(10);                                  /* Minimized */
+  if (!ready || width <= 0 || height <= 0) {
+    sys_sleep(10);                                  /* Minimized */
     return;
   }
 
@@ -354,6 +320,6 @@ void gl_present(const Layer *layers, int nlayers, int width, int height)
   glBindFramebuffer(GL_READ_FRAMEBUFFER, framebuffer);
   glBindFramebuffer(GL_DRAW_FRAMEBUFFER, 0);
   glBlitFramebuffer(0, 0, width, height, 0, 0, width, height, GL_COLOR_BUFFER_BIT, GL_NEAREST);
-  SwapBuffers(gl_dc);
+  sys_swap_buffers();
   limit_frame_rate();
 }

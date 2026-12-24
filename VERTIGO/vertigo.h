@@ -76,7 +76,9 @@
 #define portaileronid 6
 #define steerwhlid 0
 
-#ifndef LINUX
+#if defined(OPENGL_PORT)
+#  define cnf_file "ver_cfg.gcc"
+#elif !defined(LINUX)
 #  define cnf_file "VER_CFG.GCC"
 #else
 #  define cnf_file "ver_cfg.lnx"

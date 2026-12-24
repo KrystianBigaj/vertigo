@@ -1,5 +1,5 @@
 /*
-    Windows/OpenGL port of the Vertigo flight simulator.
+    OpenGL port of the Vertigo flight simulator.
 
     This is NOT the CGUI library. It declares the small part of the CGUI API
     that Vertigo uses, implemented by plat_gui.c in this directory.

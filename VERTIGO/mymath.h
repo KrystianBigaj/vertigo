@@ -2,7 +2,7 @@
 
 #define SQR(a) ((a)*(a))
 
-#if defined(LINUX) || defined(_WIN32)
+#if defined(LINUX) || defined(OPENGL_PORT)
   #define PI 3.14159265
 #endif
 

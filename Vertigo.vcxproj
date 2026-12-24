@@ -58,31 +58,32 @@
     </Link>
   </ItemDefinitionGroup>
   <ItemGroup Label="Game">
-    <!-- VERTIGO.C, ACCEL.C and MTABLE.C include some of the other .C files -->
-    <ClCompile Include="VERTIGO\ACCEL.C" />
-    <ClCompile Include="VERTIGO\AOA360.C" />
-    <ClCompile Include="VERTIGO\ASTRO.C" />
-    <ClCompile Include="VERTIGO\BLT_INST.C" />
-    <ClCompile Include="VERTIGO\CARRIER.C" />
-    <ClCompile Include="VERTIGO\CGUI\CGMENUS.C" />
-    <ClCompile Include="VERTIGO\CONFIG.C" />
-    <ClCompile Include="VERTIGO\GEN_WING.C" />
-    <ClCompile Include="VERTIGO\KEYINP.C" />
-    <ClCompile Include="VERTIGO\MAP.C" />
-    <ClCompile Include="VERTIGO\MESSAGE.C" />
-    <ClCompile Include="VERTIGO\MTABLE.C" />
-    <ClCompile Include="VERTIGO\MYMATH.C" />
-    <ClCompile Include="VERTIGO\POLYGRAP.C" />
-    <ClCompile Include="VERTIGO\SOUND.C" />
-    <ClCompile Include="VERTIGO\VERTIGO.C" />
+    <!-- vertigo.c, accel.c and mtable.c include some of the other .C files -->
+    <ClCompile Include="VERTIGO\accel.c" />
+    <ClCompile Include="VERTIGO\aoa360.c" />
+    <ClCompile Include="VERTIGO\astro.c" />
+    <ClCompile Include="VERTIGO\blt_inst.c" />
+    <ClCompile Include="VERTIGO\carrier.c" />
+    <ClCompile Include="VERTIGO\cgui\cgmenus.c" />
+    <ClCompile Include="VERTIGO\config.c" />
+    <ClCompile Include="VERTIGO\gen_wing.c" />
+    <ClCompile Include="VERTIGO\keyinp.c" />
+    <ClCompile Include="VERTIGO\map.c" />
+    <ClCompile Include="VERTIGO\message.c" />
+    <ClCompile Include="VERTIGO\mtable.c" />
+    <ClCompile Include="VERTIGO\mymath.c" />
+    <ClCompile Include="VERTIGO\polygrap.c" />
+    <ClCompile Include="VERTIGO\sound.c" />
+    <ClCompile Include="VERTIGO\vertigo.c" />
   </ItemGroup>
   <ItemGroup Label="Platform">
     <ClCompile Include="VERTIGO\platform\plat_gfx.c" />
     <ClCompile Include="VERTIGO\platform\plat_gl.c" />
     <ClCompile Include="VERTIGO\platform\plat_gui.c" />
     <ClCompile Include="VERTIGO\platform\plat_joystick.c" />
+    <ClCompile Include="VERTIGO\platform\plat_main.c" />
     <ClCompile Include="VERTIGO\platform\plat_sound.c" />
-    <ClCompile Include="VERTIGO\platform\plat_window.c" />
+    <ClCompile Include="VERTIGO\platform\plat_win32.c" />
     <ResourceCompile Include="VERTIGO\platform\vertigo.rc" />
     <ClInclude Include="VERTIGO\platform\allegro.h" />
     <ClInclude Include="VERTIGO\platform\cgui.h" />

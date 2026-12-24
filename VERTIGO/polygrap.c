@@ -1,5 +1,5 @@
 #include <math.h>
-#if !defined(LINUX) && !defined(_WIN32)
+#if !defined(LINUX) && !defined(OPENGL_PORT)
 #  include <conio.h>
 #else
 #  include <stdio.h>

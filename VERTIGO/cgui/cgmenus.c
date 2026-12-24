@@ -982,8 +982,8 @@ StartContainer(DOWNLEFT, ADAPTIVE, "", CT_BORDER);
   AddTag(DOWNLEFT,"Source distributed under");
   AddTag(DOWNLEFT,"GNU General Public License");
   AddTag(DOWNLEFT,"");
-#ifdef _WIN32
-  AddTag(DOWNLEFT,"Windows / OpenGL port, 2026");
+#ifdef OPENGL_PORT
+  AddTag(DOWNLEFT,"OpenGL port, 2026");
 #else
   AddTag(DOWNLEFT,"Built using the libraries:");
   AddTag(DOWNLEFT,"Allegro by Shawn Hargreaves");
