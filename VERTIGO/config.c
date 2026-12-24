@@ -91,10 +91,17 @@ cartvektor svmult(float a, cartvektor b);
 
 void save_config(void)
 {
+ extern void warningmessage(char *text);
+ static bool warned=false;
  FILE *fp;
 
- if((fp=fopen(cnf_file,"wb"))==NULL)
-   errormessage("Cannot create configuration file");
+ if((fp=fopen(cnf_file,"wb"))==NULL) {
+   /* The game may be installed where the player cannot write. This is called
+      before each flight, so an error here would make it impossible to play. */
+   if (!warned) warningmessage("Cannot save the settings: no permission to write "cnf_file);
+   warned=true;
+   return;
+ }
  fwrite(&stick_type        ,sizeof(short),1,fp);
  fwrite(&throttle_type     ,sizeof(short),1,fp);
  fwrite(&rudder_type       ,sizeof(short),1,fp);
@@ -148,6 +155,27 @@ void save_config(void)
 void load_conf_error()
 {
  errormessage("Trouble reading configuration.\n\r Please delete the file `ver_cfg.*' and start again.");
+}
+
+
+
+static void check_config(void)
+/* A damaged file must not lead to reading outside of tables or dividing by zero.
+   The limits are the ones of the menus. Written so that "not a number" fails. */
+{
+ if (!(current_model >= 0 && current_model < nmodels))              current_model = 5;
+ if (!(start_loc_selection >= RWY_00 && start_loc_selection <= MOON_ALT)) start_loc_selection = RWY_00;
+ if (!(graphmode >= R640X480 && graphmode <= R1024X768))            graphmode = R640X480;
+ if (!(groundtype >= 0 && groundtype <= 1))                         groundtype = 1;
+ if (!(ground_view >= 4 && ground_view <= 10))                      ground_view = 8;
+ if (!(ncalcperframe >= 1 && ncalcperframe <= 100))                 ncalcperframe = 6;
+ if (!(scrndiag >= 10 && scrndiag <= 50))                           scrndiag = 16;
+ if (!(viewdist >= 0.099 && viewdist <= 5.001))                     viewdist = 0.20;
+ if (!(start_fuel_fraction >= 0 && start_fuel_fraction <= 1))       start_fuel_fraction = 1;
+ if (!(time_of_day >= 0 && time_of_day <= 24))                      time_of_day = 12;
+
+ /* Earlier versions saved zeros here when only the stick was calibrated */
+ if (throttle_idle == throttle_mil) throttle_type = 0;
 }
 
 
@@ -250,6 +278,7 @@ void load_config(void)
   if(fread(&graphmode,sizeof(int),1,fp)!=1)
       load_conf_error();
  fclose(fp);
+ check_config();
 }
 
 

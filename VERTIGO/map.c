@@ -367,6 +367,16 @@ void create_sea()
 
 
 
+void update_home_waypoint()
+/* The altitude of the airfield changes with each new landscape */
+{
+ extern int rw_wpt_id;
+
+ waypointlst[rw_wpt_id].pos.z=airfieldalt;
+}
+
+
+
 void init_waypoints()
 {
  extern int rw_wpt_id;

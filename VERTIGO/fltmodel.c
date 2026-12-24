@@ -124,7 +124,7 @@ float auto_sweep(float mach_number)
  if (mach_number >= 0.4  && mach_number < 0.75 ) a_sweep=22.0;
  if (mach_number >= 0.75 && mach_number < 1.2  )
     a_sweep=22.0+(mach_number-0.75)*102.22;
- if (mach_number >  1.2 ) a_sweep=68.0;
+ if (mach_number >= 1.2 ) a_sweep=68.0; /* Exactly 1.2 gave 0 degrees */
 
  return(a_sweep);
 }
@@ -747,7 +747,7 @@ void generate_failure()
    pengine[failid].rpm_percent=0;
    pengine[failid].response=0;
  }
- else {
+ else if (njetengines > 0) { /* The player may have changed to a rocket plane by now */
    failid=rnd(njetengines);
    if (detail_jet)
      jengine[failid].ignition = false;
@@ -912,6 +912,9 @@ void updateflap()
   element[portflap].top.deflect     = noflapdeflect+flap/6;
   element[stbflap ].topcurvature    = noflapcurvature+flap/2;
   element[portflap].topcurvature    = noflapcurvature+flap/2;
+  /* abs() takes an int, so abs(flap/100) is always 0 and the flaps only add drag
+     through their area. This looks like a mistake for fabs(), but all aircraft
+     were tuned with it. With fabs() the approaches would need far more power. */
   element[stbflap ].front.dragcoeff = noflapdragcoeff+abs(flap/100);
   element[portflap].front.dragcoeff = noflapdragcoeff+abs(flap/100);
   element[stbflap ].front.area      = noflapfrontarea*(1.+sin(flap*PI/180));
@@ -1274,6 +1277,26 @@ void update_gear_rumble()
 
 
 
+void toggle_auto_throttle()
+/* Only the F-14 and the Lunar Module have one */
+{
+ int plane = poly_plane_id[current_model];
+
+ if (plane != F14 && plane != LM) return;
+ auto_throttle = !auto_throttle;
+
+ /* Start from the present state. The servo of the F-14 adds its corrections to
+    the last setting, which was 0 or the one of the previous landing, and took the
+    difference to an old pitch for a sudden movement. So it always began by going
+    to idle or to full power. */
+ auto_throttle_setting      = throttle;
+ auto_throttle_integrator   = 0;
+ last_throttle_error_signal = 0;
+ last_pitch                 = pitch;
+}
+
+
+
 void update_F14_auto_throttle()
 /* New auto-throttle, regulated by AoA */
 /* Integral - differential type servo */
@@ -1292,9 +1315,9 @@ void update_F14_auto_throttle()
  if (THR_SPD > 0) {
    auto_throttle_integrator = (1.0-dt*THR_SPD)*auto_throttle_integrator + dt*THR_SPD*error_signal;
    if (last_throttle_error_signal*error_signal < 0 ) auto_throttle_integrator = 0;
- else
-   auto_throttle_integrator = error_signal;
  }
+ else /* This belonged to the inner "if" before, which undid the filter each time */
+   auto_throttle_integrator = error_signal;
 
  throttle  = auto_throttle_setting;
  throttle += C_INT*auto_throttle_integrator*dt;
@@ -1623,6 +1646,10 @@ bool consume_fuel(float fuel_flow)
   if (fueltank[i].content > 0) {
    fueltank[i  ].content-=to_subtract;
    fueltank[i+1].content-=to_subtract;
+   /* The last drop is smaller than what is needed. A negative content would
+      give the aircraft negative weight there. */
+   if (fueltank[i  ].content < 0) fueltank[i  ].content=0;
+   if (fueltank[i+1].content < 0) fueltank[i+1].content=0;
    to_subtract = 0;
    fuel_available = TRUE;
   }

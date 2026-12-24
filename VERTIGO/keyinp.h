@@ -92,6 +92,9 @@ extern float set_sweep;
 extern float x,y;
 extern int joymask;
 extern int on_catapult;
+extern int cat_phase;
+extern unsigned long int enter_cat_time;
+extern bool fire_guns;
 extern float running_time;
 extern float time_of_day;
 
@@ -102,6 +105,7 @@ extern BITMAP *active_page;
 extern STICK s[1];
 
 void setup_cockpit_panning();
+void toggle_auto_throttle();
 void open_log();
 void close_log();
 void init_mouse();

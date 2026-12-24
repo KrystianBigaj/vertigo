@@ -225,7 +225,7 @@
    bot_locvtop    =-wfront* pengine[i].spinnerloc.y;
    bot_locvtop   += wleft * pengine[i].spinnerloc.x;
    bot_locvleft   =-wtop  * pengine[i].spinnerloc.x;
-   bot_locvleft  -= wfront*(pengine[i].spinnerloc.z+pengine[i].radius*R_EFF);
+   bot_locvleft  -= wfront*(pengine[i].spinnerloc.z-pengine[i].radius*R_EFF); /* Had the sign of the top blade */
    bot_locvleft  += omega_prop*pengine[i].radius*R_EFF;
    bot_locvfront  =-wtop  * pengine[i].spinnerloc.y;
    bot_locvfront -= wleft *(pengine[i].spinnerloc.z-pengine[i].radius*R_EFF);
@@ -594,7 +594,12 @@
 
    /* Prop-wash is low-pass filtered to avoid oscillation */
    /* Wash-speed at the propeller is half the final wash speed far behind */
-   pengine[i].v_inflow = 0.75*pengine[i].v_inflow + 0.25*0.5*tot_thrust/airmass;
+   /* There is no air on the Moon. 0/0 is "not a number", which spreads to the
+      speed and the position, and leaves nothing but an empty screen. */
+   if (airmass > 0)
+      pengine[i].v_inflow = 0.75*pengine[i].v_inflow + 0.25*0.5*tot_thrust/airmass;
+   else
+      pengine[i].v_inflow = 0;
 
    /*
    if ((ncalc % ncalcperframe)==0) {
@@ -606,7 +611,10 @@
    */
 
    /* Prop vortex */
-   pengine[i].omega_vortex = tot_torque / ( 0.5 * airmass * SQR(pengine[i].radius) );
+   if (airmass > 0)
+      pengine[i].omega_vortex = tot_torque / ( 0.5 * airmass * SQR(pengine[i].radius) );
+   else
+      pengine[i].omega_vortex = 0;
 
    /*
    if ((ncalc % ncalcperframe)==0) {

@@ -9,8 +9,10 @@ void keyinput() // Keyboard input. Only to be called if buffer is not empty
 
  int i;
  int ind;
- int store_mouse_x = 0;
- int store_mouse_y = 0;
+ /* The stick is centered if the player changes from joystick to mouse in the menu.
+    Zero would be the upper left corner: full deflection. */
+ int store_mouse_x = SCREEN_W/2;
+ int store_mouse_y = SCREEN_H/2;
 
  ind=readkey();
 
@@ -96,8 +98,13 @@ void keyinput() // Keyboard input. Only to be called if buffer is not empty
     set_flight_input(1, mouse_active);
 #endif
 
-    if (poly_plane_id[current_model]!=F14)
+    if (poly_plane_id[current_model]!=F14 && on_catapult!=0) {
+      /* Only the F-14 can be launched. Also stop a launch in progress, or the
+         catapult would continue from there, much too fast, the next time. */
       on_catapult=0;
+      cat_phase=0;
+      enter_cat_time=0;
+    }
     running_time=time_of_day;
     set_view_geometry();
     setup_palette();
@@ -117,6 +124,7 @@ void keyinput() // Keyboard input. Only to be called if buffer is not empty
     }
 			 
     pausetick += ticks_8h-startpausetick;
+    fire_guns=false; /* See below at KEY_P */
     calcnumber=ncalcperframe;
     engine_sound(true);
     if (ab_burning)
@@ -164,6 +172,10 @@ void keyinput() // Keyboard input. Only to be called if buffer is not empty
         position_mouse(store_mouse_x, store_mouse_y);
 			}
       pausetick += ticks_8h-startpausetick;
+      /* The guns count from the last shot in real time. If the trigger was held
+         when the pause began, they would now fire all the rounds of the pause at
+         once. This makes analoginput() start a new salvo instead. */
+      fire_guns=false;
       calcnumber=ncalcperframe;
       engine_sound(true);
       if (ab_burning)
@@ -673,7 +685,7 @@ void keyinput() // Keyboard input. Only to be called if buffer is not empty
 
 	case KEY_T :
 		if (!(key_shifts & (KB_SHIFT_FLAG | KB_ALT_FLAG | KB_CTRL_FLAG)))
-      auto_throttle=!auto_throttle;
+      toggle_auto_throttle();
     if (key_shifts & KB_SHIFT_FLAG) {
       int ntried        = 0;
       bool found_target = false;

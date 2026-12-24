@@ -884,7 +884,9 @@ printf("%s missing, so we start configuring.\n", cnf_file);
  fill_fuel_tanks();
 
 #ifdef CGUI
- main_menu_cgui(true);
+ /* Without a window there is nothing to play in. Going on would leave an
+    invisible program running, with the engine sound as the only sign of it. */
+ if (main_menu_cgui(true) != 0) return 1;
 #endif
 #ifdef MGUI
  main_menu_form(true);
@@ -909,8 +911,6 @@ printf("%s missing, so we start configuring.\n", cnf_file);
  }
  else init_carrier(20,20);
  init_waypoints();
-
- init_targets();
 
  update_sun(running_time);
 
@@ -949,13 +949,20 @@ printf("%s missing, so we start configuring.\n", cnf_file);
      c_pos=get_carrier_pos();
     }
     create_sea();
-    if (start_loc_selection <= TARMAC  || start_loc_selection== CARR_APPROACH) {
+    /* The loop above may have made a new landscape. The start on the Moon has to
+       follow the ground too, or the lander begins deep inside of a hill. */
+    if (start_loc_selection <= TARMAC  || start_loc_selection== CARR_APPROACH ||
+        start_loc_selection >= MOON_SURF) {
        z = groundalt(x,y)+prev_alt;
     }
  }
+ /* These depend on the final landscape, so they must not be done earlier */
+ update_home_waypoint();
+ init_targets();
+
  last_feet = z / 0.3048;
 
- setup_graph();
+ if (setup_graph() != 0) return 1;
 
  if (SCREEN_W > 800) {
   font_big = (FONT *)find_datafile_object(data, "fnt8x8")->dat;
@@ -1150,8 +1157,11 @@ void open_log()
 	}
 	
 	if ((log_fp=fopen(logname,"w")) == NULL) {
-		sprintf(msgstr,"Cannot open file: %s\n\r",logname);
-		errormessage(msgstr);
+		/* The directory may be write protected. That is no reason to end the flight. */
+		sprintf(msgstr,"Cannot create %s",logname);
+		set_message(msgstr,5,YELLOW);
+		logging = false;
+		return;
 	}
 
 	sprintf(msgstr,"Logging to file %s", logname);
@@ -1262,7 +1272,9 @@ void analoginput()   /* Modtag kontrolkommandoer via joystick / mus */
    if (fabs(setrudder) > 25) setrudder=sgn(setrudder)*25;
  }
 
- if (throttle_type==1) { /* Analog throttle */
+ if (throttle_type==1 && throttle_idle!=throttle_mil) { /* Analog throttle */
+   /* Both ends are equal if it was never calibrated. Dividing by zero would make
+      the throttle, and soon after the whole flight model, "not a number". */
    joy2y=s->a[3];
    throttle=100-(100.0*(joy2y-throttle_mil))/(throttle_idle-throttle_mil);
    if (throttle > 100) throttle=100;
@@ -1483,7 +1495,7 @@ int main(int argc, char *argv[])
  set_window_close_hook(close_window);
 #endif
 
- if (init() != 0) return(1);
+ if (init() != 0) errorexit(1); /* The reason has been told already */
 
 #ifdef OPENGL_PORT
  set_flight_input(1, mouse_active);

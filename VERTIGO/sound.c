@@ -143,7 +143,7 @@ void init_sound()
      if (!sound_item[i]) {
         char text[255];
 
-        snprintf(text, sizeof(text), "Error reading sample: %s", filenames[i]);
+        snprintf(text, sizeof(text), "Error reading sample: %.80s", filenames[i]);
         if (i==0) strcat(text,"\nYou probably forgot to use the 'pkunzip -d' option when unpacking.");
         errormessage(text);
      }
@@ -331,9 +331,12 @@ void exit_sound()
  int i;
 
  if (sound_on) {
- for (i=0; i<n_sounds; i++)
+ for (i=0; i<n_sounds; i++) {
      destroy_sample((SAMPLE *)sound_item[i]);
+     sound_item[i]=NULL; /* An error while exiting comes here a second time */
  }
+ }
+ sound_on = false;
 }
 
 

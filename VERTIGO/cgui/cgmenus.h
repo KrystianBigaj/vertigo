@@ -1,1 +1,1 @@
-void main_menu_cgui(bool startup);
+int  main_menu_cgui(bool startup);
