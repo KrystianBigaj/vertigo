@@ -3,7 +3,7 @@
 
     This is NOT the Allegro library. It declares the small part of the
     Allegro 4 API that Vertigo uses, implemented by the plat_*.c files in this
-    directory on top of OpenGL 3.3 and Win32 or SDL 2.
+    directory on top of OpenGL and Win32, SDL 2 or the Android NDK.
 
     This program is free software; you can redistribute it and/or modify
     it under the terms of the GNU General Public License as published by

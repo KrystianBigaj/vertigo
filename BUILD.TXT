@@ -1,9 +1,9 @@
-Vertigo 0.26 for Windows and Linux, OpenGL version
-==================================================
+Vertigo 0.26 for Windows, Linux and Android, OpenGL version
+===========================================================
 
 This is the DOS game by Anton Norup Soerensen (GNU GPL version 2), changed to
-build with current compilers and to draw with OpenGL 3.3. The flight model,
-the aircraft and the scenery are the original ones.
+build with current compilers and to draw with OpenGL 3.3, or OpenGL ES 3.0 on
+phones. The flight model, the aircraft and the scenery are the original ones.
 
 
 Windows
@@ -38,6 +38,36 @@ In WSL, Mesa may draw without the graphics card, which is slow in a large
 window. This makes it use the card:  GALLIUM_DRIVER=d3d12 make run
 
 
+Android
+-------
+Needs Windows with these. There is no Gradle project and nothing to install in
+Android Studio, as a script calls the tools:
+
+  Android SDK    build tools 35 or newer, a platform 34 or newer
+  Android NDK    r28 or newer
+  JDK            17 or newer
+
+  powershell -ExecutionPolicy Bypass -File android\build.ps1
+
+  -Install                 also installs it on a phone that is connected by USB,
+                           with "USB debugging" switched on in its settings
+  -Configuration Debug     ends with a report in the log at errors such as reading
+                           outside of an array
+  -Sdk, -Ndk, -Jdk path    where the tools are, if the script does not find them
+
+The package is written to build\android\Vertigo.apk. It runs on phones and tablets
+with a 64 bit processor, Android 8.0 or newer, and OpenGL ES 3.0. Without USB, copy
+it to the phone and open it there. Android asks once whether the app that it is
+opened with may install others.
+
+It is signed with the debug key that Android Studio uses too, and the script makes
+one if there is none: .android\debug.keystore in the directory of the user. Android
+accepts an update only if it is signed with the same key, so keep that file.
+
+The controls are described in VERTIGO/touch.txt, and in the game in Help / Touch
+controls. Game pads and keyboards work too.
+
+
 Run
 ---
   vertigo [-fullscreen] [-nosound]
@@ -53,8 +83,9 @@ the game elsewhere, put the program in a copy of the VERTIGO directory.
   Esc            Main menu
 
 The other keys are listed in VERTIGO/keys.txt and in Help / Keys. The settings
-are saved in VERTIGO/ver_cfg.gcc, in the same format on both systems; delete
-the file to get the defaults back.
+are saved in VERTIGO/ver_cfg.gcc, in the same format on all systems; delete
+the file to get the defaults back. On Android, that is "Clear storage" in the
+settings of the app.
 
 A joystick has to be connected when the game starts, and is then selected in
 Program Setup / Controls. On Linux, the third axis is the throttle, or the
@@ -76,8 +107,15 @@ VERTIGO/platform takes the place of the Allegro and CGUI libraries:
   plat_joystick.c     Used instead of joystick.c
   plat_win32.c        Window, input, sound device: Windows
   plat_sdl.c          The same with SDL 2: Linux
+  plat_android.c      The same for Android, and the data files in the package
+  plat_touch.c        Stick, throttle and buttons on the screen
+  touch.h             What the menus of the game can set there
 
-Code of the game that is only for this version is inside #ifdef OPENGL_PORT.
+The android directory has the script, the makefile for the NDK, the manifest, and
+the activity: a NativeActivity with what can only be done in Java.
+
+Code of the game that is only for this version is inside #ifdef OPENGL_PORT, and
+what is only for phones and tablets inside #ifdef TOUCH_CONTROLS.
 
 
 What was changed (December 2026)

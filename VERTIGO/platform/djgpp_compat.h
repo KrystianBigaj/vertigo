@@ -29,4 +29,16 @@ void srandom(unsigned int seed);
 #  include <unistd.h>
 #endif
 
+#ifdef __ANDROID__
+/* The data files are inside of the app package, where fopen() cannot find them.
+   And an app is part of a larger process that needs to be left in an orderly way.
+   See plat_android.c. */
+FILE *android_fopen(const char *name, const char *mode);
+void  android_exit(int code) __attribute__((noreturn));
+int   game_main(int argc, char *argv[]);
+#  define fopen android_fopen
+#  define exit  android_exit
+#  define main  game_main
+#endif
+
 #endif
