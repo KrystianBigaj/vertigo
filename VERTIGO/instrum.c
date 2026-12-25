@@ -1789,6 +1789,25 @@ void LM_descent_callout()
 }
 
 
+#ifdef OPENGL_PORT
+static void stay_above_ground()
+/* The wreck lies on it, and could not be seen from below. Nor from behind a hill. */
+{
+ float highest=carrier_deck_alt(viewx,viewy)+2.5;
+ int   i;
+
+ for (i=0; i<4; i++) {
+     float part=i/4.0;             /* On the way to the wreck */
+     float needed=groundalt(viewx+part*(x-viewx),viewy+part*(y-viewy))+2.5-part*z;
+
+     if (needed/(1-part) > highest) highest=needed/(1-part);
+ }
+ if (viewz < highest) viewz=highest;
+}
+#endif
+
+
+
 void setviewpoint()
 {
  float normfak;
@@ -1846,6 +1865,9 @@ void setviewpoint()
   viewx=x+traildist*cos(panhoriz+azi)*cos(panvert);
   viewy=y+traildist*sin(panhoriz+azi)*cos(panvert);
   viewz=z+traildist*sin(panvert);
+#ifdef OPENGL_PORT
+  if (crash) stay_above_ground();
+#endif
   viewfront.x=x-viewx;
   viewfront.y=y-viewy;
   viewfront.z=z-viewz;
@@ -1862,6 +1884,9 @@ void setviewpoint()
   viewx=x+traildist*cos(panhoriz)*cos(panvert);
   viewy=y+traildist*sin(panhoriz)*cos(panvert);
   viewz=z+traildist*sin(panvert);
+#ifdef OPENGL_PORT
+  if (crash) stay_above_ground();
+#endif
   viewfront.x=x-viewx;
   viewfront.y=y-viewy;
   viewfront.z=z-viewz;
@@ -2293,7 +2318,7 @@ void visual()                   /* Tegn cockpit,instrumenter og udsyn */
     clock_stop(14);
   #endif
  }
- else one_line_info();  /* Show brief info instead of HUD */
+ else if (!crash) one_line_info();  /* Show brief info instead of HUD */
  if (viewpoint==4) { /* Tower / RC-mode */
   #ifdef TIMESTAT
     clock_start(14);

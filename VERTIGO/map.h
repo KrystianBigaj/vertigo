@@ -8,6 +8,7 @@ void init_map();
 float groundalt(float xg, float yg);
 cartvektor groundnorm(float xg, float yg);
 int map_vertex(int i, int j);
+float roof_alt(float xg, float yg);
 void init_waypoints();
 void update_home_waypoint();
 cartvektor find_lowest_point();

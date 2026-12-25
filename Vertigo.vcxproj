@@ -62,6 +62,7 @@
     <ClCompile Include="VERTIGO\accel.c" />
     <ClCompile Include="VERTIGO\aoa360.c" />
     <ClCompile Include="VERTIGO\astro.c" />
+    <ClCompile Include="VERTIGO\blast.c" />
     <ClCompile Include="VERTIGO\blt_inst.c" />
     <ClCompile Include="VERTIGO\carrier.c" />
     <ClCompile Include="VERTIGO\cgui\cgmenus.c" />
@@ -76,6 +77,7 @@
     <ClCompile Include="VERTIGO\polygrap.c" />
     <ClCompile Include="VERTIGO\sound.c" />
     <ClCompile Include="VERTIGO\vertigo.c" />
+    <ClCompile Include="VERTIGO\wreck.c" />
   </ItemGroup>
   <ItemGroup Label="Platform">
     <ClCompile Include="VERTIGO\platform\plat_gfx.c" />

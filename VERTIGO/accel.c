@@ -12,6 +12,9 @@
 #include "carrier.h"
 #include "map.h"
 #include "config.h"
+#ifdef OPENGL_PORT
+#  include "wreck.h"
+#endif
 #define  rnd(a)        random() % (int) a
 
 extern int nwingsections, nelements;
@@ -974,6 +977,9 @@ void findaccel()
 
     if ((top.z < 0 || (((pln.z-wheelalt)/*=groundalt*/<1e-3) && groundtype!=0 && world==EARTH)) && !crash){
        crash=true;
+#ifdef OPENGL_PORT
+       crash_cause=HIT_GROUND;
+#endif
        play_wav(CRASH_WAV, 255, 180, 1000, false);
     }
     gndnorm=groundnorm(pln.x,pln.y);

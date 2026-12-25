@@ -110,8 +110,9 @@ int  is_flying(void);                               /* And not in a menu or a pa
 void touch_begin_flight(void);
 void touch_end_flight(void);                        /* Also for a pause: lets go of everything */
 void touch_finger(int finger, int phase, float x, float y);
+void touch_view_finger(int finger, int phase, float x, float y);
 void touch_update(void);                            /* Once for each frame */
-void touch_draw(Layer *layer, int flying);
+void touch_draw(Layer *layer, int flying, int waiting, int watching);
 void touch_next_view(void);
 void touch_move_throttle(float change);             /* Of the full range */
 

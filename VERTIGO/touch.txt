@@ -27,6 +27,9 @@ MORE        Everything else. Touch beside it to close it.
 MENU        Also the back button. "New flight" chooses another
             aircraft and place.
 
+After a crash, one finger turns the view, two change the distance, and
+a short touch goes back to the main menu.
+
 Only the buttons that the aircraft has are shown. The bright ones are
 switched on.
 

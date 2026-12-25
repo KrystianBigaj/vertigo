@@ -19,6 +19,9 @@
 #include "map.h"
 #include "mymath.h"
 #include "effects.h"
+#include "blast.h"
+#include "wreck.h"
+#include "sound.h"
 
 extern object3D      object[maxnobjects];
 extern int           poly_plane_id[nmodels];
@@ -49,8 +52,6 @@ float atmospheric_density(float h);
 
 
 /* ---------- What is where ---------- */
-
-enum {JET, ROCKET, PISTON};
 
 typedef struct {
    int        object;            /* The aircraft */
@@ -134,13 +135,14 @@ static const struct {
 static int   shown_object=-1;    /* Everything below belongs to this aircraft */
 static float opening[maxnpipes]; /* Of the nozzles, 0 to 1 */
 static float flame[maxnpipes];   /* Follows the afterburner without jumps */
+static float broken[maxnpipes];  /* So many seconds this engine will still smoke after a failure */
 static trail vortex[2], smoke[maxnpipes], contrail[maxnpipes];
 static float avg_lift[2];
 static float effect_time=0;
 
 
 
-static cartvektor vektor(float a, float b, float c)
+cartvektor vektor(float a, float b, float c)
 {
  cartvektor v;
 
@@ -150,7 +152,7 @@ static cartvektor vektor(float a, float b, float c)
 
 
 
-static cartvektor unit(cartvektor a)
+cartvektor unit(cartvektor a)
 {
  float length=sqrt(VPRIK(a,a));
 
@@ -159,7 +161,7 @@ static cartvektor unit(cartvektor a)
 
 
 
-static float limited(float value, float low, float high)
+float limited(float value, float low, float high)
 {
  if (value < low) return(low);
  return(value > high ? high : value);
@@ -424,8 +426,8 @@ static float contrail_strength(float water)
 
 /* ---------- Trails ---------- */
 
-static void update_trail(trail *t, int kind, trail_point now)
-/* "now" is where it begins at this moment */
+static int age_trail(trail *t, int kind)
+/* Returns how many of its points are too old. The last one never is. */
 {
  const float slower=exp(-dtperframe/0.4);
  int i, nold=0;
@@ -445,6 +447,15 @@ static void update_trail(trail *t, int kind, trail_point now)
      }
      if (p->age > trail_time[kind].lifetime && i < t->n-1) nold=i+1;
  }
+ return(nold);
+}
+
+
+
+static void update_trail(trail *t, int kind, trail_point now)
+/* "now" is where it begins at this moment */
+{
+ int nold=age_trail(t,kind);
 
  if (t->n >= 2) {
     const trail_point *last=t->point+t->n-1;
@@ -468,6 +479,20 @@ static void update_trail(trail *t, int kind, trail_point now)
 
 
 
+static void let_trail_go(trail *t, int kind)
+/* Nothing makes it longer any more */
+{
+ int nold=age_trail(t,kind);
+
+ if (t->n==0) return;
+ t->point[t->n-1].opacity=0;
+ if (t->point[t->n-1].age > trail_time[kind].lifetime) nold=t->n;
+ t->n-=nold;
+ memmove(t->point,t->point+nold,t->n*sizeof(trail_point));
+}
+
+
+
 static void clear_effects(int id)
 {
  int i;
@@ -481,6 +506,7 @@ static void clear_effects(int id)
      smoke[i].n=0;
      contrail[i].n=0;
      flame[i]=0;
+     broken[i]=0;
      opening[i]=-1;       /* It has no way to go to its first position */
  }
 }
@@ -507,6 +533,13 @@ static void update_pipe(const exhaust *e, int pipe)
  soot=e->smoke*SQR(s.power)*(1-limited(3*flame[pipe],0,0.9));
  if (e->kind==PISTON && s.running) soot=e->smoke*(0.3+0.7*SQR(s.power));
  gas.opacity=0.5*soot*atmospheric_density(z)/1.225;
+ if (s.running) broken[pipe]=0;         /* The pilot has started it again */
+ if (broken[pipe] > 0) {
+    /* Oil on hot metal */
+    broken[pipe]-=dtperframe;
+    gas.opacity=0.95*limited(broken[pipe]/8,0,1);
+    gas.radius*=1.7;
+ }
  update_trail(&smoke[pipe],SMOKE,gas);
 
  /* The rocket of the X-15 burns ammonia, which gives a lot more water */
@@ -518,11 +551,57 @@ static void update_pipe(const exhaust *e, int pipe)
 
 
 
+void engine_breaks(int kind, int engine)
+/* With a bang, and smoke for a while */
+{
+ extern cartvektor  v;
+ static const short metal[]={DARKGRAY,LIGHTGRAY};
+ int i, pipe=0;
+
+ for (i=0; i<nexhausts; i++) {
+     const exhaust *e=exhausts+i;
+
+     if (e->object!=poly_plane_id[current_model]) continue;
+     if (e->kind==kind && e->engine==engine && e->smoke > 0) {
+        cartvektor pos=in_the_world(pipe_end(e));
+
+        broken[pipe]=25;
+        fireball(pos,v,1.6);
+        throw_scraps(pos,v,12,0.12,metal,2,8);
+     }
+     pipe++;
+ }
+ play_wav(EXPLODE_WAV, 180, 128, 1100, false);
+}
+
+
+
+static void update_after_the_end()
+/* The aircraft has gone. What it has left in the air is still there. */
+{
+ int i;
+
+ for (i=0; i<2; i++) let_trail_go(&vortex[i],VORTEX);
+ for (i=0; i<maxnpipes; i++) {
+     let_trail_go(&smoke[i],SMOKE);
+     let_trail_go(&contrail[i],CONTRAIL);
+ }
+}
+
+
+
 void update_effects()
 /* Once for each frame, also when nothing of it is drawn */
 {
  int id=poly_plane_id[current_model];
  int i, pipe=0;
+
+ update_blasts();
+ if (aircraft_is_broken()) {
+    update_wreck();
+    update_after_the_end();
+    return;
+ }
 
  if (id != shown_object) {
     clear_effects(id);
@@ -552,23 +631,31 @@ void update_effects()
 /* ---------- Drawing ---------- */
 
 /* The queue does not copy the colors, so they stay here until the next frame */
-#define maxncolors 16000
+#define maxncolors 60000
 static int corner_colors[maxncolors];
 static int ncolors=0;
 
-static void queue_shaded(const cartvektor *corner, const int *color, int ncorners)
+void queue_shaded_behind(const cartvektor *corner, const int *color, int ncorners, float behind)
+/* Sorted as if it was so much farther away */
 {
  int *kept=corner_colors+ncolors;
 
  if (ncolors+ncorners > maxncolors) return;
  ncolors+=ncorners;
  memcpy(kept,color,ncorners*sizeof(int));
- shaded_polygon_to_queue(corner,kept,ncorners);
+ shaded_polygon_to_queue(corner,kept,ncorners,behind);
 }
 
 
 
-static float sunlight()
+void queue_shaded(const cartvektor *corner, const int *color, int ncorners)
+{
+ queue_shaded_behind(corner,color,ncorners,0);
+}
+
+
+
+float sunlight(void)
 /* From 1 down to 0.15 at night, as setup_palette() has it */
 {
  return(verpal[WHITE_SHADE].r/63.0);
@@ -1081,6 +1168,19 @@ static void draw_nozzle(const exhaust *e, engine_state s, int pipe)
 
 
 
+void draw_ground_effects(void)
+/* Lies on the ground, below everything else */
+{
+ extern void sort_poly_queue(void), draw_poly_queue(void);
+
+ ncolors=0;
+ draw_blast_marks();
+ sort_poly_queue();
+ draw_poly_queue();
+}
+
+
+
 void draw_effects(bool show_plane)
 /* Adds everything to the queue, to be sorted together with the aircraft */
 {
@@ -1088,13 +1188,18 @@ void draw_effects(bool show_plane)
  float      dist=sqrt(SQR(x-viewx)+SQR(y-viewy)+SQR(z-viewz));
  int        i, pipe=0;
 
- if (shown_object!=poly_plane_id[current_model]) return;
+ if (shown_object!=poly_plane_id[current_model] && !aircraft_is_broken()) return;
  ncolors=0;
 
  for (i=0; i<2; i++) draw_trail(&vortex[i],VORTEX);
  for (i=0; i<maxnpipes; i++) {
      draw_trail(&smoke[i],SMOKE);
      draw_trail(&contrail[i],CONTRAIL);
+ }
+ draw_blasts();
+ if (aircraft_is_broken()) {
+    draw_wreck();
+    return;
  }
 
  /* The surfaces of the body are not drawn when seen from inside, so they do not hide what

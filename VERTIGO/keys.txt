@@ -115,3 +115,7 @@ SHIFT l                 Toggle logging of flight data to file
 
 ALT x / SHIFT q         Quit
 
+After a crash:
+Cursor / + / -          Look around / Zoom in / Zoom out
+Any other key           Quit
+

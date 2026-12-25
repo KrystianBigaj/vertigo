@@ -68,6 +68,7 @@
 #include "accel.h"
 #ifdef OPENGL_PORT
 #  include "effects.h"
+#  include "wreck.h"
 #endif
 
 #include <allegro.h>
@@ -294,6 +295,10 @@ float gnegmax=1.0;
 float gposmax=1.0;
 
 bool crash=false;
+#ifdef OPENGL_PORT
+int  crash_cause=BY_PLAYER;
+#endif
+bool stress_limits=true;   /* Only the OpenGL version looks at it */
 bool calc_all;
 bool detail_prop=true;
 bool detail_jet=true;
@@ -432,6 +437,9 @@ void update_view_margins(void);
 void close_log();
 void write_log();
 void keyinput();
+#ifdef OPENGL_PORT
+bool turn_wreck_view(int key);
+#endif
 
 /* In JOYSTICK.C */
 extern STICK s[1];
@@ -1058,7 +1066,7 @@ printf("%s missing, so we start configuring.\n", cnf_file);
 
 
 
-void finish()
+static void wait_for_player()
 {
 #ifdef TIMESTAT
  int i;
@@ -1105,6 +1113,12 @@ void finish()
  }
  if (keypressed())
    readkey();
+}
+
+
+
+void finish()
+{
  if (logging) close_log();
  msec_running=false;
  destroy_bitmap(page1);
@@ -1499,6 +1513,111 @@ void analoginput()   /* Modtag kontrolkommandoer via joystick / mus */
 
 
 
+static void begin_frame()
+/* How long the last one was */
+{
+ unsigned long int nowtick;
+
+ /* Wait for the clock if the time step would be zero */
+ while (ticks_8h-starttick-pausetick == lasttick) Pause(1);
+ nowtick=ticks_8h;
+
+ dtperframe  = (nowtick-starttick-pausetick-lasttick)/(float)tickspersec;
+ dtperframe += joytid/tickspersec;
+ lasttick    = nowtick-starttick-pausetick;
+ dt          = dtperframe/ncalcperframe;
+ elapsed_time= (lasttick/(float)tickspersec)/3600.0;
+ running_time= time_of_day+elapsed_time;
+}
+
+
+
+#ifdef OPENGL_PORT
+static bool exit_button()
+{
+ if (mouse_active) return(mouse_b!=0);
+ readjoy(s,joymask);
+ return(s->b[0]==1);
+}
+
+
+
+static void watch_wreck()
+/* The flight is over, but the world goes on until the player has seen enough */
+{
+ /* The player may still be holding the trigger, or a key */
+ const float too_early=2.5;
+ const float lower_edge=SCREEN_H-text_height(font);
+ const float seconds=(lasttick+nframes*joytid)/(float)tickspersec;
+ const float ncalc_rate=ncalc*(float)tickspersec/lasttick, nframes_rate=nframes*(float)tickspersec/lasttick;
+ const float start=lasttick/(float)tickspersec;
+ float distance;
+ bool  released=false, turned=false, done=false;
+
+ break_aircraft();
+ distance=wreck_view_distance();
+ show_map=false;
+ if (viewpoint!=5 && viewpoint!=6) {
+    /* From the cockpit or the tower there would be nothing to see */
+    viewpoint=6;
+    panhoriz=wreck_view_direction();
+    if (panhoriz < 0) panhoriz+=2*PI;
+    set_panhoriz=panhoriz;
+    panvert=set_panvert=0.24;
+    traildist=set_traildist=distance;
+ }
+ if (set_traildist < distance) set_traildist=distance;
+
+ while (!done) {
+  cartvektor focus;
+  bool       waiting;
+  int        i;
+
+  begin_frame();
+  waiting=(lasttick/(float)tickspersec-start > too_early);
+  set_watching(1, waiting);
+  update_effects();
+  focus=wreck_focus();
+  x=focus.x; y=focus.y; z=focus.z;
+  if (!turned) {
+     /* Slowly around it, and closer to the pieces when the explosion is over */
+     panhoriz+=0.06*dtperframe;
+     if (panhoriz >= 2*PI) panhoriz-=2*PI;
+     set_panhoriz=panhoriz;
+     if (lasttick/(float)tickspersec-start > 5 && traildist > 0.6*distance)
+        traildist=set_traildist=traildist*(1-0.12*dtperframe);
+  }
+  visual();
+
+  if (waiting) {
+     textprintf(active_page, font, 5, lower_edge-3*text_height(font), YELLOW,
+                "Seconds: %.1f  Ncalc/sec: %.1f  Nframes/sec: %.1f", seconds, ncalc_rate, nframes_rate);
+#ifndef TOUCH_CONTROLS /* It is on the screen already */
+     textprintf(active_page, font, 5, lower_edge-2*text_height(font), YELLOW, "Arrow keys, + and -: look around");
+     textprintf(active_page, font, 5, lower_edge-text_height(font), YELLOW, "Press %s or another key to exit", mouse_active ? "mouse button #1" : "joystick button #1");
+#endif
+  }
+
+  for (i=0; i<ncalcperframe; i++) update_carrier();
+  update_bullets();
+  update_targets();
+  update_panning();
+  nframes++;
+  flip();
+  if (running_time-last_palette_time > 1.0/3600.0) setup_palette();
+
+  while (keypressed()) {
+     if (turn_wreck_view(readkey())) turned=true;
+     else if (waiting) done=true;
+  }
+  if (!exit_button()) released=true;
+  else if (released && waiting) done=true;
+ }
+}
+#endif
+
+
+
 #ifdef MGUI
 void MGUIMain(int argc, char *argv[])
 #else
@@ -1530,18 +1649,7 @@ int main(int argc, char *argv[])
  findangles();
  while (crash == false)
  {
-  unsigned long int nowtick;
-
-  /* Wait for the clock if the time step would be zero */
-  while (ticks_8h-starttick-pausetick == lasttick) Pause(1);
-  nowtick=ticks_8h;
-
-  dtperframe  = (nowtick-starttick-pausetick-lasttick)/(float)tickspersec;
-  dtperframe += joytid/tickspersec;
-  lasttick    = nowtick-starttick-pausetick;
-  dt          = dtperframe/ncalcperframe;
-  elapsed_time= (lasttick/(float)tickspersec)/3600.0;
-  running_time= time_of_day+elapsed_time;
+  begin_frame();
 
   /* seems to take on strange values on first iteration */
 #ifdef TIMESTAT
@@ -1598,6 +1706,9 @@ int main(int argc, char *argv[])
    
    if ((z-groundalt(x,y)) < 0 && crash==false) {
      crash=true;
+#ifdef OPENGL_PORT
+     crash_cause=HIT_GROUND;
+#endif
      calcnumber=ncalcperframe;
      play_wav(CRASH_WAV, 255, 180, 1000, false);
    }
@@ -1643,6 +1754,15 @@ int main(int argc, char *argv[])
     play_gear_rumble(0);
     playing_gear_rumble=false;
  }
+#ifdef OPENGL_PORT
+ if (stall_horn_on) {
+    stall_horn(false);
+    stall_horn_on=false;
+ }
+ if (crash_cause!=BY_PLAYER) watch_wreck();
+ else
+#endif
+ wait_for_player();
  finish();
 #ifndef MGUI
  return(0);

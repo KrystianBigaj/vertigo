@@ -580,6 +580,9 @@ void update_bullets()
            if (target[j].nhits == target[j].strength) {
               target_destroyed = true;
               selected_target  = -1;
+#ifdef OPENGL_PORT
+              burst_target(j);
+#endif
            }
          }
        }
@@ -761,6 +764,9 @@ void generate_failure()
    pengine[failid].power=0;
    pengine[failid].rpm_percent=0;
    pengine[failid].response=0;
+#ifdef OPENGL_PORT
+   engine_breaks(PISTON,failid);
+#endif
  }
  else if (njetengines > 0) { /* The player may have changed to a rocket plane by now */
    failid=rnd(njetengines);
@@ -771,6 +777,9 @@ void generate_failure()
      jengine[failid].rpm=0;
      jengine[failid].response=0;
    }
+#ifdef OPENGL_PORT
+   engine_breaks(JET,failid);
+#endif
  }
 }
 

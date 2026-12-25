@@ -200,6 +200,31 @@ int map_vertex(int x, int y)
 
 
 
+float roof_alt(float xg, float yg)
+/* Returns the altitude of the roof at xg,yg, and 0 where there is no building */
+{
+ extern objectpos file_objectpos[maxnposobj];
+ extern int nobjectpos, world;
+ int i;
+
+ if (world!=EARTH || xg < 1150 || xg > 2300 || yg < 0 || yg > 260) return(0);
+ if (fabs(xg-1200) < 2.7 && fabs(yg-50) < 2.7) return(airfieldalt+12); /* The tower */
+
+ for (i=0; i<nobjectpos; i++) if (file_objectpos[i].object==HANGAR) {
+    float angle=file_objectpos[i].rot*PI/180;
+    float dx=xg-file_objectpos[i].pos.x, dy=yg-file_objectpos[i].pos.y;
+    /* As in draw_airfield() and rot_edge() */
+    float across=fabs(dx*cos(angle)-dy*sin(angle)), along=fabs(dx*sin(angle)+dy*cos(angle));
+
+    if (across < 20 && along < 30)
+       return(groundalt(file_objectpos[i].pos.x,file_objectpos[i].pos.y)+
+              (across < 10 ? 9-0.1*across : 11-0.3*across));
+ }
+ return(0);
+}
+
+
+
 int fract_build(int bredde, int xcorn, int ycorn)
 {
  int i;

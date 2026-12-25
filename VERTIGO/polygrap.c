@@ -510,10 +510,11 @@ void solid_polygon_to_queue(const cartvektor *corner, int nedges, short color)
 
 
 
-void shaded_polygon_to_queue(const cartvektor *corner, const int *corner_color, int nedges)
+void shaded_polygon_to_queue(const cartvektor *corner, const int *corner_color, int nedges, float behind)
 /* Seen from both sides, with a color for each corner. These are not copied, so they
    have to stay as they are until the queue is drawn. Cutting it close to the eye
-   would need new colors too, so it is left out there. */
+   would need new colors too, so it is left out there. It is sorted as if it was
+   farther away by "behind". */
 {
  const float   near_dist=0.1;
  poly_scrcoord poly_result;
@@ -524,7 +525,7 @@ void shaded_polygon_to_queue(const cartvektor *corner, const int *corner_color, 
      if (VPRIK(corner[j],viewfront) < near_dist) return;
      poly_result.dist+=sqrt(VPRIK(corner[j],corner[j]));
  }
- poly_result.dist/=nedges;
+ poly_result.dist=poly_result.dist/nedges+behind;
  poly_result.nedges=project_polygon(corner,nedges,near_dist,poly_result.scr_coords);
  if (poly_result.nedges==0) return;
 
@@ -1094,6 +1095,78 @@ cartvektor rot_ctrl_surface(float cos_angle, float sin_angle, cartvektor a, ctrl
 
 
 
+static bool ctrl_surface_angle(int id, int i, float *angle)
+/* In radians. Returns false if it is not to be seen now. */
+{
+ extern float elevator, aileron, tail_rudder, flap;
+ extern a_brake airbrake;
+ extern undercarriage gear[maxngears+maxnhardpts+1];
+ extern float stb_spoiler, port_spoiler;
+
+ const ctrl_srf *surface=&object[id].ctrl_surface[i];
+
+ *angle=0;
+ if (surface->brake_gain != 0 && airbrake.out==0) return(false); /* May be a bad idea for e.g. an A-6 */
+
+ if (surface->gear_gain != 0) {
+    if (gear[surface->gear_id].down < 0.1 &&
+        !(id==HARRIER && i > 8) /* Show Harrier's outboard gear always */
+       ) return(false);
+    *angle += (1-gear[surface->gear_id].down) * surface->gear_gain;
+ }
+
+ if (id==F14 && i==6) {
+    if (port_spoiler <= 0) return(false);
+    *angle = 55 * port_spoiler;
+ }
+ if (id==F14 && i==7) {
+    if (stb_spoiler <= 0) return(false);
+    *angle = 55 * stb_spoiler;
+ }
+
+ *angle +=surface->aileron_gain  * aileron
+         +surface->elevator_gain * elevator
+         +surface->flap_gain     * flap
+         +surface->rudder_gain   * tail_rudder
+         +surface->brake_gain    * airbrake.out;
+ *angle *= PI/180.;
+ return(true);
+}
+
+
+
+#ifdef OPENGL_PORT
+void aircraft_polygons(int id, void (*take)(const cartvektor *corner, int ncorners, short color))
+/* Gives away everything the aircraft consists of at this moment, with the control
+   surfaces and the gear as they are. In the coordinates of the aircraft. */
+{
+ cartvektor corner[maxnedges];
+ int        i, j, k;
+
+ for (i=0; i<object[id].nfacets; i++) {
+     const polygon_struct *facet=object[id].facet+i;
+
+     for (k=0; k<facet->nedges; k++) corner[k]=object[id].vertex[facet->edge[k]];
+     take(corner,facet->nedges,facet->color);
+ }
+ for (i=0; i<object[id].nctrl_srf; i++) {
+     const ctrl_srf *surface=&object[id].ctrl_surface[i];
+     float           angle;
+
+     if (!ctrl_surface_angle(id,i,&angle)) continue;
+     for (j=0; j<surface->nctrlpoly; j++) {
+         const polygon_struct *facet=object[id].facet+surface->poly_id[j];
+
+         for (k=0; k<facet->nedges; k++)
+             corner[k]=rot_ctrl_surface(cos(angle),sin(angle),object[id].vertex[facet->edge[k]],*surface);
+         take(corner,facet->nedges,facet->color);
+     }
+ }
+}
+#endif
+
+
+
 void draw_ctrl_surfaces(int id)
 {
  cartvektor pos,view;
@@ -1103,10 +1176,6 @@ void draw_ctrl_surfaces(int id)
 
  extern float x,y,z;
  extern cartvektor sun;
- extern float elevator, aileron, tail_rudder, flap;
- extern a_brake airbrake;
- extern undercarriage gear[maxngears+maxnhardpts+1];
- extern float stb_spoiler, port_spoiler;
 
  orient.rot=false;
 
@@ -1117,46 +1186,10 @@ void draw_ctrl_surfaces(int id)
  pos.x=x; pos.y=y; pos.z=z;
 
  for (i=0; i<object[id].nctrl_srf; i++) {
-  float angle=0, cos_angle, sin_angle;
-  bool hide = FALSE;
+  float angle, cos_angle, sin_angle;
 
-  if (object[id].ctrl_surface[i].brake_gain != 0 &&
-      airbrake.out==0) hide=TRUE; /* May be a bad idea for e.g. an A-6 */
+  if (ctrl_surface_angle(id,i,&angle)) {
 
-  if (object[id].ctrl_surface[i].gear_gain != 0) {
-     if (gear[object[id].ctrl_surface[i].gear_id].down < 0.1 &&
-     !(id==HARRIER && i > 8) /* Show Harrier's outboard gear always */
-     ) hide=TRUE;
-     else angle += (1-gear[object[id].ctrl_surface[i].gear_id].down) *
-                   object[id].ctrl_surface[i].gear_gain;
-  }
-
-  if (id==F14) {
-    if (i==6) {
-      if (port_spoiler > 0)
-         angle = 55 * port_spoiler;
-      else
-         hide=TRUE;
-    }
-    if (i==7) {
-      if (stb_spoiler > 0)
-         angle = 55 * stb_spoiler;
-      else
-         hide=TRUE;
-    }
-  }
-
-  if (!hide){
-
-  /* Calculate rotation angle */
-  angle   +=object[id].ctrl_surface[i].aileron_gain * aileron
-           +object[id].ctrl_surface[i].elevator_gain * elevator
-           +object[id].ctrl_surface[i].flap_gain * flap
-           +object[id].ctrl_surface[i].rudder_gain * tail_rudder
-           +object[id].ctrl_surface[i].brake_gain * airbrake.out;
-
-
-  angle *= PI/180.;
   /* save a little time: */
   cos_angle=cos(angle);
   sin_angle=sin(angle);
@@ -1202,7 +1235,7 @@ void draw_ctrl_surfaces(int id)
       #endif
    }
   } /* nctrlpoly */
-  } /* hide */
+  } /* visible */
  }  /* nctrl_surf */
 
  #ifdef TIMESTAT

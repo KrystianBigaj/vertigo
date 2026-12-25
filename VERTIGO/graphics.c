@@ -1388,6 +1388,7 @@ void draw_sun()
 void outside()
 {
  bool show_plane=show_plane_inside || !(viewpoint == 8 || viewpoint < 4 || viewpoint == 10);
+ bool intact=true;
 
  update_view_margins();
 
@@ -1418,13 +1419,17 @@ void outside()
 
  draw_ground_and_sites();
  if (world!=EARTH && viewpoint==4) tower();
+#ifdef OPENGL_PORT
+ draw_ground_effects();
+ if (aircraft_is_broken()) intact=false;
+#endif
 
- draw_propellers();
+ if (intact) draw_propellers();
  if (poly_plane_id[current_model]==F14) update_sweep_graphics();
 
- if (show_plane)
+ if (show_plane && intact)
     draw_poly_plane(poly_plane_id[current_model]);
-	if (poly_plane_id[current_model] == LM) {
+	if (poly_plane_id[current_model] == LM && intact) {
 		cartvektor orgpos, nypos;
 		orgpos.x = x;
 		orgpos.y = y;

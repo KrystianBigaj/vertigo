@@ -82,6 +82,11 @@ int  makelight(int r, int g, int b);
 float screen_margin_x(void);
 float screen_margin_y(void);
 
+/* The player looks at what is left after a crash. On a touch screen, one finger turns the
+   view, two change the distance, and a tap is the space key. That is explained on the
+   screen when the game waits for it. */
+void set_watching(int active, int waiting);
+
 BITMAP *create_bitmap(int w, int h);
 void destroy_bitmap(BITMAP *bmp);
 

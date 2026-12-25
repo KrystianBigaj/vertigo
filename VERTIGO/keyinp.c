@@ -3,6 +3,42 @@
 
 
 
+#ifdef OPENGL_PORT
+bool turn_wreck_view(int key)
+/* Moves the observer after the end of the flight. Returns false for all other keys. */
+{
+ const float step=PI/16;
+
+ switch(key >> 8) {
+  case KEY_4_PAD: case KEY_LEFT:
+    set_panhoriz-=step;
+    if (set_panhoriz < 0) set_panhoriz+=2*PI;
+    panhorizsgn=-1;
+    return(true);
+  case KEY_6_PAD: case KEY_RIGHT:
+    set_panhoriz+=step;
+    if (set_panhoriz >= 2*PI) set_panhoriz-=2*PI;
+    panhorizsgn=1;
+    return(true);
+  case KEY_8_PAD: case KEY_UP:
+    if (set_panvert < 7*step) set_panvert+=step;
+    return(true);
+  case KEY_2_PAD: case KEY_DOWN:
+    if (set_panvert > -2*step) set_panvert-=step;
+    return(true);
+  case KEY_PLUS_PAD:
+    if (set_traildist > 25) set_traildist/=1.5;
+    return(true);
+  case KEY_MINUS_PAD: case KEY_MINUS:
+    if (set_traildist < 3000) set_traildist*=1.5;
+    return(true);
+ }
+ return(false);
+}
+#endif
+
+
+
 void keyinput() // Keyboard input. Only to be called if buffer is not empty 
 {
  #define gain 1

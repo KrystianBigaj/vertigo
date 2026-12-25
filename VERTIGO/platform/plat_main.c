@@ -33,7 +33,7 @@ static int          mouse_head, mouse_tail;
 static int          mouse_px, mouse_py;                 /* Window pixels */
 static int          mouse_sx, mouse_sy, mouse_buttons;  /* Screen pixels */
 static int          range_x1, range_y1, range_x2 = 639, range_y2 = 479;
-static int          gui_active, flight_active, flight_mouse;
+static int          gui_active, flight_active, flight_mouse, watching, waiting_for_key = 1;
 static unsigned int last_pump;
 
 static void push_key(int scancode, int ascii, int shifts)
@@ -97,7 +97,7 @@ static void draw_screen(void)
   screen_transform(&layers[0].scale, &layers[0].offset_x, &layers[0].offset_y);
 #ifdef TOUCH_CONTROLS
   touch_update();
-  touch_draw(layers + n++, flight_active);
+  touch_draw(layers + n++, flight_active, waiting_for_key, watching);
 #endif
   sys_window_size(&w, &h);
   gl_present(layers, n, w, h);
@@ -162,6 +162,12 @@ void set_flight_input(int active, int use_mouse)
   if (active) touch_begin_flight();
   else        touch_end_flight();
 #endif
+}
+
+void set_watching(int active, int waiting)
+{
+  watching        = active;
+  waiting_for_key = waiting;
 }
 
 void set_gui_input(int active)
@@ -282,9 +288,9 @@ void finger_event(int finger, int phase, int x, int y)
 {
   /* A finger belongs to what was on the screen when it was put down. The one that
      opens the menu must not press something there too when it is lifted. */
-  enum { NOTHING, MENU, FLIGHT, PROMPT };
+  enum { NOTHING, MENU, FLIGHT, WATCH, PROMPT };
   static int owner[MAX_FINGERS], menu_finger;
-  int        now = gui_active ? MENU : flight_active ? FLIGHT : PROMPT;
+  int        now = gui_active ? MENU : flight_active ? FLIGHT : watching ? WATCH : PROMPT;
 
   if (finger < 0 || finger >= MAX_FINGERS) return;
   if (phase == FINGER_DOWN) {
@@ -304,6 +310,9 @@ void finger_event(int finger, int phase, int x, int y)
       break;
     case FLIGHT:
       touch_finger(finger, phase, (float)x, (float)y);
+      break;
+    case WATCH:
+      touch_view_finger(finger, phase, (float)x, (float)y);
       break;
     case PROMPT:                                     /* "Press a key" */
       if (phase == FINGER_UP) key_event(KEY_SPACE, 0);

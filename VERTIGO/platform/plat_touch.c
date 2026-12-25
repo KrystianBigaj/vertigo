@@ -563,13 +563,18 @@ static void move_view(Finger *f, float old_x, float old_y)
   for (; pan_y < -PAN_STEP; pan_y += PAN_STEP) key_event(KEY_2_PAD, 0);
 }
 
+static int was_tap(const Finger *f)
+{
+  return sys_msec() - f->since <= TAP_TIME && fabsf(f->x - f->start_x) <= TAP_DISTANCE &&
+         fabsf(f->y - f->start_y) <= TAP_DISTANCE;
+}
+
 static void view_finger_up(const Finger *f)
 {
   static unsigned int last_tap;
   unsigned int        now = sys_msec();
 
-  if (now - f->since > TAP_TIME || fabsf(f->x - f->start_x) > TAP_DISTANCE ||
-      fabsf(f->y - f->start_y) > TAP_DISTANCE) return;
+  if (!was_tap(f)) return;
   if (now - last_tap < 2 * TAP_TIME && from_cockpit() && !show_map) {
     key_event(KEY_5_PAD, 0);                            /* Two taps: look ahead again */
     last_tap = 0;
@@ -594,6 +599,32 @@ void touch_finger(int finger, int phase, float x, float y)
     break;
   case FINGER_UP:
     if (f->role == VIEW) view_finger_up(f);
+    f->role = NOTHING;
+    break;
+  }
+}
+
+/* All of the screen is there to turn the view */
+void touch_view_finger(int finger, int phase, float x, float y)
+{
+  Finger *f = fingers + finger;
+  float   old_x = f->x, old_y = f->y;
+
+  f->x = x / unit;
+  f->y = y / unit;
+  switch (phase) {
+  case FINGER_DOWN:
+    f->start_x = f->x;
+    f->start_y = f->y;
+    f->since   = sys_msec();
+    f->role    = VIEW;
+    pan_x = pan_y = pinch = 0;
+    break;
+  case FINGER_MOVE:
+    if (f->role == VIEW) move_view(f, old_x, old_y);
+    break;
+  case FINGER_UP:
+    if (f->role == VIEW && was_tap(f)) key_event(KEY_SPACE, 0);
     f->role = NOTHING;
     break;
   }
@@ -833,7 +864,7 @@ static void draw_panel(void)
   for (i = ncontrols - npanel; i < ncontrols; i++) draw_button(controls + i);
 }
 
-void touch_draw(Layer *layer, int flying)
+void touch_draw(Layer *layer, int flying, int waiting, int watching)
 {
   int i;
 
@@ -850,12 +881,14 @@ void touch_draw(Layer *layer, int flying)
     for (i = 0; i < ncontrols - npanel; i++) draw_button(controls + i);
     if (npanel) draw_panel();
   }
-  else {
+  else if (waiting) {
     /* The game waits for a key */
     Box b = {(safe_left + safe_right) / 2 - 110, safe_bottom - 60, 220, 30};
     fill(b.x, b.y, b.w, b.h, PANEL_FACE);
     frame(&b, EDGE);
-    centered(get_font("fnt7x8"), "Touch the screen to continue", b.x + b.w / 2, b.y + 11, GREEN_LIGHT);
+    centered(get_font("fnt7x8"), "Touch the screen to continue", b.x + b.w / 2, b.y + (watching ? 5 : 11), GREEN_LIGHT);
+    if (watching)
+      centered(get_font("fnt5x6"), "Drag to look around, two fingers to zoom", b.x + b.w / 2, b.y + 18, GREEN_LIGHT);
   }
 
   layer->bmp        = canvas;
