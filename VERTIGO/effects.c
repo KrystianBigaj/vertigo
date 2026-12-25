@@ -1054,6 +1054,7 @@ static void draw_nozzle(const exhaust *e, engine_state s, int pipe)
     make_ring(bottom,vplus(end,svmult(-0.12,flow)),flow,up,0.9*end_radius(e,pipe));
     draw_wall(ring[0],ring[1],color);
     draw_wall(ring[1],ring[2],color);
+    if (e->smoke==0) s.power=0;   /* Air from the fan does not make it glow */
  }
  if (e->object==F104) {
     for (i=0; i<8; i++) ring[1][i]=from_observer(object[F104].vertex[e->vertex+i]);
@@ -1063,7 +1064,10 @@ static void draw_nozzle(const exhaust *e, engine_state s, int pipe)
  }
  if (e->object==F14) {
     for (i=0; i<8; i++) ring[2][i]=from_observer(object[F14].vertex[e->vertex+8+i]);
-    make_ring(bottom,start,flow,zenith,0.61);
+    /* A surface of the body goes across the start of the pipe. The bottom has to be well
+       in front of that, or the queue may put it behind. */
+    make_ring(bottom,vplus(start,svmult(0.35,flow)),flow,zenith,
+              0.63+(end_radius(e,pipe)-0.63)*0.35/e->length);
  }
  if (e->object==U2) {
     make_ring(ring[2],vplus(start,svmult(0.02,flow)),flow,zenith,e->closed);
