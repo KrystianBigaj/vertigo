@@ -1,6 +1,9 @@
 #include <string.h>
 #include "message.h"
 #include <allegro.h>
+#ifdef TOUCH_CONTROLS
+#  include "platform/touch.h"
+#endif
 
 
 static float time_left[N_MESSAGES];
@@ -51,11 +54,16 @@ void update_message()
 void show_message() 
 {
   int i,msg_num=0;
+#ifdef TOUCH_CONTROLS
+  float x=touch_message_x(); /* Not behind the buttons in the corner */
+#else
+  const int x=5;
+#endif
 
   for (i=0; i<N_MESSAGES; i++) {
     if(time_left[i]>0){
       msg_num++;
-		  textout(active_page, font_big, message_name[i], 5, msg_num*text_height(font_big), msg_color[i]);
+		  textout(active_page, font_big, message_name[i], x, msg_num*text_height(font_big), msg_color[i]);
 		}
   }
 }

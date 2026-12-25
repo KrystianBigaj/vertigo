@@ -13,6 +13,9 @@
 #include "../blt_inst.h"
 #include "../polygrap.h"
 #include "../mymath.h"
+#ifdef TOUCH_CONTROLS
+#  include "../platform/touch.h"
+#endif
 
 extern bool  crash;
 extern planemodel modeltable[nmodels];
@@ -57,6 +60,9 @@ extern float get_aircraft_empty_weight();
 extern float get_aircraft_fuel_weight();
 
 static int sticksel, throtsel, rudsel;
+#ifdef TOUCH_CONTROLS
+static int lefthand;
+#endif
 static int sel_ctrlexpo, cjoynull, cjoyfilter;
 static int cmodel, cloc;
 static int cfuel, old_cfuel; /* old_cfuel: what the tanks have been filled to */
@@ -590,6 +596,11 @@ void calibrate_window(void *data) {
 
 static void close_controls_setup(void *data) {
 
+#ifdef TOUCH_CONTROLS
+  touch_tilt        = sticksel;
+  touch_left_handed = lefthand;
+  touch_save_settings();
+#else
   if (sticksel==0) {
     stick_type=1;
     mouse_active=false;
@@ -612,6 +623,7 @@ static void close_controls_setup(void *data) {
   else {
     rudder_type=0;
   }
+#endif
 
   if (sel_ctrlexpo==0) ctrlexpo=1;
   else ctrlexpo=0;
@@ -637,7 +649,10 @@ void stickRB_handler(void *data)
 
 void controls_setup_window(void *data) {
 
-  static int idrb_stick, idrb_throttle, idrb_pedals, idsl_null, idsl_filter;
+  static int idsl_null, idsl_filter;
+#ifndef TOUCH_CONTROLS
+  static int idrb_stick, idrb_throttle, idrb_pedals;
+#endif
   int     analog_status=15;
 
 #ifndef LINUX
@@ -646,6 +661,21 @@ void controls_setup_window(void *data) {
 
   MkDialogue(ADAPTIVE, "Controls setup", 0);
   
+#ifdef TOUCH_CONTROLS
+  /* The controls on the screen take the place of a joystick, a throttle and
+     pedals. A game pad works beside them, and is calibrated by Android. */
+  StartContainer(DOWNLEFT, ADAPTIVE, "Stick", CT_BORDER);
+  sticksel = touch_tilt;
+  MkRadioContainer(DOWNLEFT, &sticksel, R_VERTICAL);
+  AddRadioButton("On the ~screen");
+  AddRadioButton("~Tilt the phone");
+  EndRadioContainer();
+  EndContainer();
+
+  lefthand = touch_left_handed;
+  AddCheck(DOWNLEFT, "Le~ft-handed: stick on the left", &lefthand);
+  AddTag(DOWNLEFT, "");
+#else
   StartContainer(DOWNLEFT, ADAPTIVE, "Controller selection", CT_BORDER);
 
   StartContainer(DOWNLEFT, ADAPTIVE, "Stick", CT_BORDER);
@@ -684,6 +714,7 @@ void controls_setup_window(void *data) {
   idbtn_calib = AddButton(DOWNLEFT, "Calibrate joystick", calibrate_window, NULL);
   AddTag(DOWNLEFT, "");
   stickRB_handler(NULL);
+#endif
 
   StartContainer(DOWNLEFT, ADAPTIVE, "Response type", CT_BORDER);
   if (ctrlexpo) sel_ctrlexpo=0; 
@@ -941,6 +972,16 @@ static void show_keys(void *data nouse) {
 }
 
 
+#ifdef TOUCH_CONTROLS
+static void show_touch_controls(void *data nouse) {
+  MkDialogue(ADAPTIVE, "Touch controls", W_FLOATING);
+  AddTextBox(DOWNLEFT, "touch.txt", 540, 54, TB_TEXTFILE|TB_FRAMESINK|TB_PREFORMAT|3);
+  AddButton(DOWNLEFT, "~Close", CloseWin, NULL);
+  DisplayWin();
+}
+#endif
+
+
 //************************
 // For Help -> Show Manual
 //************************
@@ -1020,6 +1061,9 @@ void program_setup_menu(void *data) {
 }
 
 void help_menu(void *data) {
+#ifdef TOUCH_CONTROLS
+	MkMenuItem(0, "~Touch controls", "", show_touch_controls, NULL);
+#endif
 	MkMenuItem(0, "~Manual", "", show_manual, NULL);
 	MkMenuItem(0, "~Keys", "", show_keys, NULL);
 	MkMenuItem(0, "~About", "", about_window, NULL);
@@ -1035,6 +1079,15 @@ void stop_program(void *data nouse) {
   StopProcessEvents();
   CloseWin(NULL);
 }
+
+#ifdef TOUCH_CONTROLS
+/* The place and the time can only be chosen before the flight. Elsewhere one
+   quits the program for that, and starts it again. */
+void new_flight(void *data nouse) {
+  save_config();
+  restart_program();
+}
+#endif
 
 void close_main_window(void *data nouse) {
   StopProcessEvents();
@@ -1059,6 +1112,9 @@ void main_menu(void) {
   AddButton(DOWNLEFT, "Flight ~Options", flight_options_window, NULL);
   AddTag(DOWNLEFT,"");
   AddButton(DOWNLEFT, "~Fly!", close_main_window, NULL);
+#ifdef TOUCH_CONTROLS
+  if (!StartUp) AddButton(RIGHT, "~New flight", new_flight, NULL);
+#endif
   AddButton(RIGHT|ALIGNRIGHT, "~Quit", stop_program, NULL);
   DisplayWin();
   ProcessEvents();

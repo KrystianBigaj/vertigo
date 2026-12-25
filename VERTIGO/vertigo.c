@@ -230,6 +230,7 @@ BITMAP *active_page;
 DATAFILE *data;
 FONT *font_big;
 FONT *font_med;
+FONT *font_dial; /* On the analog instruments */
 FONT *font_sml; 
 
 /* For player viewpoint */
@@ -843,6 +844,13 @@ printf("%s missing, so we start configuring.\n", cnf_file);
  }
 
 
+#ifdef TOUCH_CONTROLS
+ /* The controls on the screen act as a joystick with throttle and pedals */
+ stick_type=throttle_type=rudder_type=1;
+ mouse_active=false;
+ show_ctrlpos=false;
+#endif
+
  joymask=3;
  if (throttle_type==1) joymask=joymask | 8;
  if (rudder_type  ==1) joymask=joymask | 4;
@@ -874,7 +882,11 @@ printf("%s missing, so we start configuring.\n", cnf_file);
  #endif
 
  message_reset();
+#ifdef TOUCH_CONTROLS
+ set_message("Welcome to Vertigo.    See Help in the menu for the controls.",4,YELLOW);
+#else
  set_message("Welcome to Vertigo.    Press [ESC] for main menu.",4,YELLOW);
+#endif
 
  init_mtable();
  load_objects();
@@ -975,6 +987,11 @@ printf("%s missing, so we start configuring.\n", cnf_file);
   font_med = (FONT *)find_datafile_object(data, "fnt5x6")->dat;
   font_sml = (FONT *)find_datafile_object(data, "fnt4x5")->dat;
  }
+ font_dial = font_med;
+#ifdef TOUCH_CONTROLS
+ /* The letters of the HUD would be less than 1 mm high on a phone */
+ font_med = font_big;
+#endif
 
  if (mouse_active) {
     init_mouse();
@@ -1062,7 +1079,9 @@ void finish()
  while(keypressed()) readkey();
 
  if (!mouse_active) { /* Joystick */
+#ifndef TOUCH_CONTROLS /* It is on the screen already */
 	textprintf(screen, font, 0, 11*text_height(font), makecol(255,0,0), "Press joystick button #1 or a key to exit");
+#endif
   do { /* Wait for player to release button */
 	readjoy(s,joymask);
 	Pause(50);

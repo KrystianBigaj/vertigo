@@ -89,14 +89,18 @@ float screen_margin_y(void)
 
 static void draw_screen(void)
 {
-  Layer layer;
-  int   w, h;
+  Layer layers[2] = {{0}};
+  int   w, h, n = 1;
 
-  layer.bmp        = screen;
-  layer.brightness = 1;
-  screen_transform(&layer.scale, &layer.offset_x, &layer.offset_y);
+  layers[0].bmp        = screen;
+  layers[0].brightness = 1;
+  screen_transform(&layers[0].scale, &layers[0].offset_x, &layers[0].offset_y);
+#ifdef TOUCH_CONTROLS
+  touch_update();
+  touch_draw(layers + n++, flight_active);
+#endif
   sys_window_size(&w, &h);
-  gl_present(&layer, 1, w, h);
+  gl_present(layers, n, w, h);
 }
 
 void present_screen(void)
@@ -154,11 +158,16 @@ void set_flight_input(int active, int use_mouse)
   flight_active = active;
   flight_mouse  = use_mouse;
   if (window_open) sys_set_cursor(!active, active && use_mouse);
+#ifdef TOUCH_CONTROLS
+  if (active) touch_begin_flight();
+  else        touch_end_flight();
+#endif
 }
 
 void set_gui_input(int active)
 {
   gui_active = active;
+  if (TOUCH) mouse_buttons = 0;                      /* See finger_event() */
   mouse_head = mouse_tail = 0;
   key_head   = key_tail   = 0;
   if (active) set_flight_input(0, 0);
@@ -265,6 +274,56 @@ int readkey(void)
   key_tail   = (key_tail + 1) % QUEUE_SIZE;
   return key;
 }
+
+/* ---------- Fingers ---------- */
+
+#ifdef TOUCH_CONTROLS
+void finger_event(int finger, int phase, int x, int y)
+{
+  /* A finger belongs to what was on the screen when it was put down. The one that
+     opens the menu must not press something there too when it is lifted. */
+  enum { NOTHING, MENU, FLIGHT, PROMPT };
+  static int owner[MAX_FINGERS], menu_finger;
+  int        now = gui_active ? MENU : flight_active ? FLIGHT : PROMPT;
+
+  if (finger < 0 || finger >= MAX_FINGERS) return;
+  if (phase == FINGER_DOWN) {
+    owner[finger] = now;
+    if (now == MENU) {
+      if (mouse_buttons) owner[finger] = NOTHING;    /* One at a time */
+      else               menu_finger = finger;
+    }
+  }
+
+  if (owner[finger] == now) {
+    switch (now) {
+    case MENU:                                       /* The finger is the mouse */
+      if (finger != menu_finger)     break;
+      if (phase == FINGER_MOVE) mouse_move_event(x, y);
+      else                      mouse_button_event(1, phase == FINGER_DOWN, x, y);
+      break;
+    case FLIGHT:
+      touch_finger(finger, phase, (float)x, (float)y);
+      break;
+    case PROMPT:                                     /* "Press a key" */
+      if (phase == FINGER_UP) key_event(KEY_SPACE, 0);
+      break;
+    }
+  }
+  if (phase == FINGER_UP) owner[finger] = NOTHING;
+}
+
+int is_flying(void)
+{
+  return flight_active;
+}
+
+void back_event(void)
+{
+  if (!gui_active && !flight_active) key_event(KEY_SPACE, 0);      /* First end the pause */
+  key_event(KEY_ESC, 0);
+}
+#endif
 
 /* ---------- Timer ---------- */
 

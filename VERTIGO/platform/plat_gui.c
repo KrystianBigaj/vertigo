@@ -15,13 +15,16 @@
 
 #define DIALOG_PAD   10
 #define BORDER_PAD   7
-#define ROW_GAP      4
-#define COLUMN_GAP   8
-#define EMPTY_TAG_H  4
-#define BOX_SIZE     11                /* Check boxes and radio buttons */
-#define SCROLLBAR_W  12
+#define ROW_GAP      (TOUCH ? 6 : 4)
+#define COLUMN_GAP   (TOUCH ? 12 : 8)
+#define EMPTY_TAG_H  (TOUCH ? 2 : 4)
+#define BOX_SIZE     (TOUCH ? 15 : 11) /* Check boxes and radio buttons */
+#define SCROLLBAR_W  (TOUCH ? 20 : 12)
 #define SPIN_W       11
-#define SLIDER_KNOB  7
+#define SLIDER_KNOB  (TOUCH ? 15 : 7)
+#define SLIDER_H     (TOUCH ? 17 : 10) /* The knob, without the scale below it */
+#define FINGER_ROOM  (TOUCH ? 7 : 0)   /* Added to the height of what can be pressed */
+#define EDGE_GAP     8                 /* Between a dialog and the edges of the window, both together */
 #define MIN_LINES    8
 #define MAX_MENUS    8
 #define MAX_ITEMS    16
@@ -76,6 +79,7 @@ typedef struct Dialog {
   int            nmenus;
   int            shown;
   int            x, y, w, h;
+  int            scroll;               /* When it is higher than the window */
 } Dialog;
 
 typedef struct Item {
@@ -93,6 +97,7 @@ typedef struct Event {
 
 static BITMAP     *canvas;
 static float       canvas_scale;
+static int         room_w, room_h;     /* For a dialog on the canvas */
 static const FONT *current_font;
 static Dialog     *top;
 static int         next_id = 1;
@@ -325,9 +330,13 @@ int MkDialogue(int size, const char *title, int attributes)
   return d->root->id;
 }
 
+static void layout_all(void);
+static void fold_dialog(Dialog *d);
+
 void DisplayWin(void)
 {
   refresh_widget(top->root);
+  if (TOUCH) fold_dialog(top);
   top->shown = 1;
 }
 
@@ -470,7 +479,7 @@ void HookSpinButtons(int id, int *value, int step, int big_step, int min, int ma
   Widget *w = find_widget(id);
   (void)value;
   (void)big_step;
-  if (!w) return;
+  if (!w || TOUCH) return;             /* Too small for a finger. The list does the same. */
   w->step = step;
   w->min  = min;
   w->max  = max;
@@ -638,26 +647,26 @@ static void measure(Widget *w)
     break;
   case BUTTON:
     w->w = label_length(w->font, w->text) + 20;
-    w->h = th + 9;
+    w->h = th + 9 + FINGER_ROOM;
     if (w->w < 60) w->w = 60;
     break;
   case CHECK:
   case RADIO:
     w->w = BOX_SIZE + 6 + label_length(w->font, w->text);
-    w->h = BOX_SIZE + 2;
+    w->h = BOX_SIZE + 2 + FINGER_ROOM / 2;
     break;
   case DROPDOWN:
     w->w = label_length(w->font, w->text) + choices_width(w) + 8 + SCROLLBAR_W
          + (w->step ? SPIN_W + 2 : 0);
-    w->h = th + 7;
+    w->h = th + 7 + FINGER_ROOM;
     break;
   case EDIT:
     w->w = label_length(w->font, w->text) + 5 + w->width + 14;
-    w->h = th + 6;
+    w->h = th + 6 + FINGER_ROOM;
     break;
   case SLIDER:
     w->w = w->width + SLIDER_KNOB + (w->style & SL_LABEL ? 32 : 0);
-    w->h = 13;
+    w->h = SLIDER_H + 3;
     break;
   case STATUS:
     w->w = text_length(w->font, w->text) + 8;
@@ -756,7 +765,7 @@ static int title_height(const Dialog *d)
 
 static int menubar_height(const Dialog *d)
 {
-  return d->nmenus ? text_height(d->root->font) + 7 : 0;
+  return d->nmenus ? text_height(d->root->font) + 7 + FINGER_ROOM : 0;
 }
 
 static void layout_dialog(Dialog *d)
@@ -770,7 +779,7 @@ static void layout_dialog(Dialog *d)
 
   if (text && (text->style & TB_TEXTFILE)) {
     /* Show as many lines as there is room for */
-    int room  = canvas->h - 8 - (above + root->h + DIALOG_PAD - text->h) - 6;
+    int room  = room_h - (above + root->h + DIALOG_PAD - text->h) - 6;
     int lines = room / line_height(text);
     if (lines > text->max_lines) lines = text->max_lines;
     if (lines < MIN_LINES)       lines = MIN_LINES;
@@ -783,7 +792,7 @@ static void layout_dialog(Dialog *d)
   x = 4;
   for (i = 0; i < d->nmenus; i++) {
     d->menus[i].x = x;
-    d->menus[i].w = label_length(root->font, d->menus[i].text) + 8;
+    d->menus[i].w = label_length(root->font, d->menus[i].text) + 8 + FINGER_ROOM;
     x += d->menus[i].w;
   }
   i = text_length(root->font, d->title) + 16;
@@ -794,9 +803,113 @@ static void layout_dialog(Dialog *d)
   d->h = above + root->h + DIALOG_PAD;
   d->x = (canvas->w - d->w) / 2;
   d->y = (canvas->h - d->h) / 2;
+  if (d->scroll > d->h - room_h) d->scroll = d->h - room_h;
+  if (d->scroll < 0)             d->scroll = 0;
+  if (TOUCH && d->h > room_h) d->y = (canvas->h - room_h) / 2 - d->scroll;
   root->x = d->x + DIALOG_PAD;
   root->y = d->y + above;
   arrange(root);
+}
+
+#ifdef TOUCH_CONTROLS
+
+#define DP_PER_UNIT     1.5f           /* Letters of 2 mm, buttons of 6 mm */
+#define MAX_DP_PER_UNIT 2.2f
+#define MIN_ROOM_H      230
+#define SMALLEST        0.75f          /* Rather a little smaller than to be scrolled */
+
+static void layout_top(int w, int h, float scale)
+{
+  int left, upper, right, lower;
+
+  sys_safe_area(&left, &upper, &right, &lower);
+  canvas_scale = scale;
+  canvas->w    = (int)(w / scale);
+  canvas->h    = (int)(h / scale);
+  room_w       = canvas->w - EDGE_GAP - 2 * (int)((left > right ? left : right) / scale);
+  room_h       = canvas->h - EDGE_GAP - 2 * (int)((upper > lower ? upper : lower) / scale);
+  if (room_w < 1) room_w = 1;                          /* Half of the screen can be another app */
+  if (room_h < 1) room_h = 1;
+  layout_dialog(top);
+}
+
+/* The size of a finger decides here, and not the size of the screen. Only one
+   dialog is visible at a time, so that each can be as large as possible. */
+static void layout_all(void)
+{
+  int   w, h;
+  float scale, fit;
+
+  sys_window_size(&w, &h);
+  if (w < 1) w = 1;
+  if (h < 1) h = 1;
+  scale = sys_pixels_per_dp() * DP_PER_UNIT;
+  if (h / scale < MIN_ROOM_H) scale = (float)h / MIN_ROOM_H;
+  layout_top(w, h, scale);
+
+  fit = (float)room_w / top->w;
+  if (fit > (float)room_h / top->h) fit = (float)room_h / top->h;
+  if (fit < SMALLEST) {
+    /* It can be scrolled up and down, but has to fit from side to side */
+    fit = (float)room_w / top->w;
+    if (fit > 1) fit = 1;
+  }
+  else if (fit > MAX_DP_PER_UNIT / DP_PER_UNIT) fit = MAX_DP_PER_UNIT / DP_PER_UNIT;
+  if (fit != 1) layout_top(w, h, scale * fit * 0.99f);
+}
+
+/* A phone has room beside a long dialog, but not below it. So its second half
+   goes to the right of the first. */
+static void fold_dialog(Dialog *d)
+{
+  Widget *root = d->root, *row, *before = NULL, *split = NULL, *last_above = NULL;
+  Widget *column[2], *w, *text = find_type(root, TEXTBOX);
+  int     i, half, best, width[2] = {0, 0};
+
+  layout_all();
+  if (d->h <= room_h || (text && (text->style & TB_TEXTFILE))) return;
+
+  layout(root);                                          /* Without using up the spare width */
+  best = root->h;
+  for (row = root->first; row; before = row, row = row->next) {
+    if (!before || (row->pos & RIGHT)) continue;
+    half = row->y;
+    if (half < root->h - half) half = root->h - half;    /* The higher one */
+    if (half < best) {
+      best       = half;
+      split      = row;
+      last_above = before;
+    }
+  }
+  if (!split) return;
+
+  for (i = 0, w = root->first; w; w = w->next) {
+    if (w == split) i = 1;
+    if (w->x + w->w > width[i]) width[i] = w->x + w->w;
+  }
+  if ((width[0] + width[1] + 2 * DIALOG_PAD + COLUMN_GAP) * SMALLEST > room_w) return;
+
+  for (i = 0; i < 2; i++) {
+    column[i]         = new_widget(CONTAINER, i ? RIGHT : DOWNLEFT, "");
+    column[i]->parent = root;
+  }
+  column[0]->first = root->first;
+  column[0]->last  = last_above;
+  column[1]->first = split;
+  column[1]->last  = root->last;
+  last_above->next = NULL;
+  for (i = 0; i < 2; i++)
+    for (w = column[i]->first; w; w = w->next) w->parent = column[i];
+  root->first     = column[0];
+  column[0]->next = column[1];
+  root->last      = column[1];
+}
+
+#else
+
+static void fold_dialog(Dialog *d)
+{
+  (void)d;
 }
 
 /* Large pixels on a large window, but every dialog has to fit */
@@ -816,11 +929,13 @@ static void layout_all(void)
 
     canvas->w = (int)(w / canvas_scale);
     canvas->h = (int)(h / canvas_scale);
+    room_w    = canvas->w - EDGE_GAP;
+    room_h    = canvas->h - EDGE_GAP;
     for (d = top; d; d = d->below) {
       float fx, fy;
       layout_dialog(d);
-      fx = canvas->w / (d->w + 8.0f);
-      fy = canvas->h / (d->h + 8.0f);
+      fx = canvas->w / (float)(d->w + EDGE_GAP);
+      fy = canvas->h / (float)(d->h + EDGE_GAP);
       if (fx < fit) fit = fx;
       if (fy < fit) fit = fy;
     }
@@ -828,6 +943,8 @@ static void layout_all(void)
     canvas_scale *= fit;
   }
 }
+
+#endif
 
 /* ---------- Drawing ---------- */
 
@@ -855,6 +972,7 @@ static void draw_widget(const Widget *w, const Dialog *d)
   int  color  = w->disabled ? col_disabled : col_text;
   int  focus  = d == top && d->focus == w;
   int  center = w->y + (w->h - th) / 2;
+  int  box_y  = w->y + (w->h - BOX_SIZE) / 2;
   char text[32];
   int  i;
   const Widget *child;
@@ -895,20 +1013,21 @@ static void draw_widget(const Widget *w, const Dialog *d)
   }
 
   case CHECK:
-    bevel(w->x, w->y + 1, BOX_SIZE, BOX_SIZE, w->disabled ? col_face : col_field, 0);
+    bevel(w->x, box_y, BOX_SIZE, BOX_SIZE, w->disabled ? col_face : col_field, 0);
     if (*w->value) {
-      line(canvas, w->x + 3.0f, w->y + 6.5f, w->x + 5.0f, w->y + 9.0f, color);
-      line(canvas, w->x + 5.0f, w->y + 9.0f, w->x + 8.5f, w->y + 4.0f, color);
+      float s = BOX_SIZE / 11.0f, x = (float)w->x, y = (float)box_y;
+      line(canvas, x + 3.0f * s, y + 5.5f * s, x + 5.0f * s, y + 8.0f * s, color);
+      line(canvas, x + 5.0f * s, y + 8.0f * s, x + 8.5f * s, y + 3.0f * s, color);
     }
     draw_label(w->font, w->text, w->x + BOX_SIZE + 6, center, color);
     if (focus) focus_mark(w->x + BOX_SIZE + 3, w->y, w->w - BOX_SIZE - 1, w->h);
     break;
 
   case RADIO: {
-    float cx = w->x + BOX_SIZE / 2.0f, cy = w->y + 1 + BOX_SIZE / 2.0f;
+    float cx = w->x + BOX_SIZE / 2.0f, cy = box_y + BOX_SIZE / 2.0f;
     circlefill(canvas, cx, cy, BOX_SIZE / 2.0f, col_shadow);
     circlefill(canvas, cx, cy, BOX_SIZE / 2.0f - 1, w->disabled ? col_face : col_field);
-    if (*w->value == w->index) circlefill(canvas, cx, cy, 2.5f, color);
+    if (*w->value == w->index) circlefill(canvas, cx, cy, BOX_SIZE / 4.4f, color);
     draw_label(w->font, w->text, w->x + BOX_SIZE + 6, center, color);
     if (focus) focus_mark(w->x + BOX_SIZE + 3, w->y, w->w - BOX_SIZE - 1, w->h);
     break;
@@ -954,14 +1073,15 @@ static void draw_widget(const Widget *w, const Dialog *d)
     int knob  = w->x + (range ? (*w->value - w->min) * w->width / range : 0);
     if (w->style & SL_SCALE)
       for (i = 0; i <= 4; i++)
-        box(w->x + SLIDER_KNOB / 2 + w->width * i / 4, w->y + 10, 1, 3, col_shadow);
-    bevel(w->x, w->y + 3, w->width + SLIDER_KNOB, 4, col_shadow, 0);
-    bevel(knob, w->y, SLIDER_KNOB, 10, w->disabled ? col_face : focus ? col_select : col_light, 1);
-    box(knob, w->y, 1, 10, col_shadow);
+        box(w->x + SLIDER_KNOB / 2 + w->width * i / 4, w->y + SLIDER_H, 1, 3, col_shadow);
+    bevel(w->x, w->y + SLIDER_H / 2 - 2, w->width + SLIDER_KNOB, 4, col_shadow, 0);
+    bevel(knob, w->y, SLIDER_KNOB, SLIDER_H, w->disabled ? col_face : focus ? col_select : col_light, 1);
+    box(knob, w->y, 1, SLIDER_H, col_shadow);
     box(knob, w->y, SLIDER_KNOB, 1, col_shadow);
     if (w->style & SL_LABEL) {
       snprintf(text, sizeof(text), "%d", *w->value);
-      textout(canvas, w->font, text, w->x + w->width + SLIDER_KNOB + 6.0f, w->y + 2.0f, color);
+      textout(canvas, w->font, text, w->x + w->width + SLIDER_KNOB + 6.0f,
+              w->y + SLIDER_H / 2 - 3.0f, color);
     }
     break;
   }
@@ -994,7 +1114,11 @@ static void draw_widget(const Widget *w, const Dialog *d)
 
 static int popup_item_height(void)
 {
-  return text_height(top->root->font) + 5;
+  int h = text_height(top->root->font) + 5 + 9 * TOUCH;
+
+  /* The longest list has to fit too */
+  if (TOUCH && nitems && nitems * h > room_h) h = room_h / nitems;
+  return h;
 }
 
 static void draw_popup(void)
@@ -1007,7 +1131,7 @@ static void draw_popup(void)
   for (i = 0; i < nitems; i++) {
     int selected = i == item_selected;
     if (selected) box(popup_x + 2, popup_y + 2 + i * h, popup_w - 4, h, col_select);
-    draw_label(f, items[i].text, popup_x + 6, popup_y + 4 + i * h,
+    draw_label(f, items[i].text, popup_x + 6, popup_y + 2 + i * h + (h - text_height(f)) / 2,
                items[i].disabled ? col_disabled : selected ? col_select_text : col_text);
   }
 }
@@ -1028,28 +1152,114 @@ static void draw_dialog(const Dialog *d)
     for (i = 0; i < d->nmenus; i++) {
       int open = active && popup_open && popup_menu == i;
       if (open) box(d->x + d->menus[i].x, y, d->menus[i].w, h - 1, col_select);
-      draw_label(f, d->menus[i].text, d->x + d->menus[i].x + 4, y + 3,
-                 open ? col_select_text : col_text);
+      draw_label(f, d->menus[i].text, d->x + d->menus[i].x + 4 + FINGER_ROOM / 2,
+                 y + (h - 1 - text_height(f)) / 2, open ? col_select_text : col_text);
     }
   }
   draw_widget(d->root, d);
+
+  if (TOUCH && d->h > room_h) {                      /* Shows that there is more, and where one is */
+    int track = canvas->h - 4, bar = track * room_h / d->h;
+    int x     = d->x + d->w + 3;
+    box(x, 2, 4, track, col_shadow);
+    box(x, 2 + (track - bar) * d->scroll / (d->h - room_h), 4, bar, col_light);
+  }
 }
 
 static void draw_dialogs_from(const Dialog *d)
 {
   if (!d) return;
-  draw_dialogs_from(d->below);
+  if (!TOUCH) draw_dialogs_from(d->below);
   if (d->shown) draw_dialog(d);
+}
+
+/* ---------- Number pad ---------- */
+
+/* Stands in for the keyboard on a phone. The one of the system would cover the
+   whole dialog, as there is not much height when the phone is held sideways. */
+#define PAD_COLUMNS 3
+#define PAD_ROWS    5
+#define PAD_KEY_W   32
+#define PAD_KEY_H   26
+#define PAD_W       (PAD_COLUMNS * (PAD_KEY_W + 3) + 7)
+#define PAD_H       (PAD_ROWS * (PAD_KEY_H + 3) + 7)
+
+static const struct { const char *label; int scan, ascii; } pad_keys[PAD_COLUMNS * PAD_ROWS - 1] = {
+  {"7", KEY_7, '7'},             {"8", KEY_8, '8'}, {"9", KEY_9, '9'},
+  {"4", KEY_4, '4'},             {"5", KEY_5, '5'}, {"6", KEY_6, '6'},
+  {"1", KEY_1, '1'},             {"2", KEY_2, '2'}, {"3", KEY_3, '3'},
+  {"-", KEY_MINUS, '-'},         {"0", KEY_0, '0'}, {".", KEY_STOP, '.'},
+  {"<-", KEY_BACKSPACE, '\b'},   {"OK", KEY_ENTER, '\r'}             /* This one is twice as wide */
+};
+#define PAD_KEYS ((int)(sizeof(pad_keys) / sizeof(pad_keys[0])))
+
+static int pad_is_open(void)
+{
+  return TOUCH && top && top->focus && top->focus->type == EDIT && !popup_open;
+}
+
+/* It is beside the box that is being edited */
+static void find_pad(int *x, int *y)
+{
+  const Widget *w = top->focus;
+
+  *x = w->x + w->w + 8;
+  if (*x + PAD_W > canvas->w - 2)    *x = w->x + label_length(w->font, w->text) - 3 - PAD_W;
+  if (*x < 2)                        *x = canvas->w - 2 - PAD_W;
+  *y = w->y + w->h / 2 - PAD_H / 2;
+  if (*y > canvas->h - 2 - PAD_H)    *y = canvas->h - 2 - PAD_H;
+  if (*y < 2)                        *y = 2;
+}
+
+static void pad_key_box(int key, int *x, int *y, int *w)
+{
+  *x = 5 + key % PAD_COLUMNS * (PAD_KEY_W + 3);
+  *y = 5 + key / PAD_COLUMNS * (PAD_KEY_H + 3);
+  *w = key == PAD_KEYS - 1 ? 2 * PAD_KEY_W + 3 : PAD_KEY_W;
+}
+
+/* Returns the key, -1 beside all of them, or -2 beside the pad */
+static int pad_key_at(int x, int y)
+{
+  int i, px, py, kx, ky, kw;
+
+  if (!pad_is_open()) return -2;
+  find_pad(&px, &py);
+  if (x < px || x >= px + PAD_W || y < py || y >= py + PAD_H) return -2;
+  for (i = 0; i < PAD_KEYS; i++) {
+    pad_key_box(i, &kx, &ky, &kw);
+    if (x >= px + kx && x < px + kx + kw && y >= py + ky && y < py + ky + PAD_KEY_H) return i;
+  }
+  return -1;
+}
+
+static void draw_pad(void)
+{
+  const FONT *f = top->root->font;
+  int i, px, py, x, y, w;
+
+  if (!pad_is_open()) return;
+  find_pad(&px, &py);
+  box(px + 3, py + 3, PAD_W, PAD_H, col_dark);
+  bevel(px, py, PAD_W, PAD_H, col_face, 1);
+  for (i = 0; i < PAD_KEYS; i++) {
+    const char *label = pad_keys[i].label;
+    pad_key_box(i, &x, &y, &w);
+    bevel(px + x, py + y, w, PAD_KEY_H, col_light, 1);
+    textout(canvas, f, label, px + x + (w - text_length(f, label)) / 2.0f,
+            py + y + (PAD_KEY_H - text_height(f)) / 2.0f, col_text);
+  }
 }
 
 static void draw_gui(void)
 {
-  Layer layers[2];
+  Layer layers[2] = {{0}};
   int   w, h;
 
   layout_all();
   reset_bitmap(canvas);
   draw_dialogs_from(top);
+  draw_pad();
   if (popup_open) draw_popup();
 
   layers[0].bmp        = screen;
@@ -1157,6 +1367,8 @@ static void move_focus(int step)
   if (i == n) i = step > 0 ? 0 : n - 1;
   else        i = (i + step + n) % n;
   set_focus(list[i]);
+  if (list[i]->y < 10)                               top->scroll -= 10 - list[i]->y;
+  if (list[i]->y + list[i]->h > canvas->h - 10)      top->scroll += list[i]->y + list[i]->h - canvas->h + 10;
 }
 
 /* ---------- Actions ---------- */
@@ -1197,6 +1409,7 @@ static void open_dropdown(Widget *w)
   popup_y       = w->y + w->h;
   h             = nitems * popup_item_height() + 4;
   if (popup_y + h > canvas->h) popup_y = w->y - h > 0 ? w->y - h : canvas->h - h;
+  if (popup_y < 0)             popup_y = 0;
 }
 
 /* May open or close dialogs, so the caller must not use widgets afterwards */
@@ -1263,12 +1476,13 @@ static void activate_widget(Widget *w)
 
 static Widget *widget_at(Widget *w, int x, int y)
 {
-  Widget *child, *found;
+  const int slop = TOUCH ? ROW_GAP / 2 : 0;          /* A finger may be a little beside it */
+  Widget   *child, *found;
 
   for (child = w->first; child; child = child->next)
     if ((found = widget_at(child, x, y))) return found;
-  if (w->type != CONTAINER && x >= w->x && x < w->x + w->w && y >= w->y && y < w->y + w->h)
-    return w;
+  if (w->type != CONTAINER && x >= w->x - slop && x < w->x + w->w + slop &&
+      y >= w->y - slop && y < w->y + w->h + slop) return w;
   return NULL;
 }
 
@@ -1318,7 +1532,13 @@ static void mouse_down(int x, int y)
 {
   Widget *w;
   int     menu = menu_at(x, y);
+  int     pad  = pad_key_at(x, y);
 
+  if (pad != -2) {
+    if (pad >= 0) edit_key(top->focus, pad_keys[pad].scan, pad_keys[pad].ascii);
+    if (pad == PAD_KEYS - 1) set_focus(NULL);
+    return;
+  }
   if (popup_open) {
     int was  = popup_menu;
     int item = popup_item_at(x, y);
@@ -1358,7 +1578,7 @@ static void mouse_down(int x, int y)
   case DROPDOWN:
     if (w->step && x >= w->x + w->w - SPIN_W)
       change_value(w, *w->value + (y < w->y + w->h / 2 ? -w->step : w->step));
-    else if (x >= dropdown_box_x(w)) open_dropdown(w);
+    else if (TOUCH || x >= dropdown_box_x(w)) open_dropdown(w);
     break;
   default:
     activate_widget(w);
@@ -1383,6 +1603,76 @@ static void mouse_wheel(int x, int y, int clicks)
   if (!w || w->disabled) return;
   if (w->type == TEXTBOX)  scroll_to(w, w->scroll - 3 * clicks);
   if (w->type == DROPDOWN) change_value(w, *w->value - clicks);
+}
+
+/* ---------- Fingers ---------- */
+
+/* A finger covers what it points at, and also moves the page. So most things only
+   happen when it is lifted, and not when it has moved in between. */
+
+#define FINGER_SLOP 6
+
+static struct { int down, moving, x, y; } finger;
+
+static int on_scrollbar(const Widget *w, int x)
+{
+  return w->type == TEXTBOX && w->nlines > w->visible && x >= w->x + w->w - SCROLLBAR_W - 1;
+}
+
+static void finger_down(int x, int y)
+{
+  Widget *w = widget_at(top->root, x, y);
+
+  finger.down   = 1;
+  finger.moving = 0;
+  finger.x      = x;
+  finger.y      = y;
+  if (popup_open) item_selected = popup_item_at(x, y);
+  else if (pad_key_at(x, y) == -2 && menu_at(x, y) < 0 && w && !w->disabled &&
+           (w->type == BUTTON || w->type == SLIDER || on_scrollbar(w, x)))
+    mouse_down(x, y);                                /* Shows a button pressed, or takes the knob */
+}
+
+static void finger_move(int x, int y)
+{
+  Widget *text = find_type(top->root, TEXTBOX);
+  int     lines;
+
+  if (!finger.down) return;
+  if (popup_open) {
+    item_selected = popup_item_at(x, y);
+    return;
+  }
+  if (pressed && pressed->type != BUTTON) return;    /* The main loop moves the knob */
+  if (!finger.moving) {
+    if (abs(x - finger.x) <= FINGER_SLOP && abs(y - finger.y) <= FINGER_SLOP) return;
+    finger.moving = 1;
+    pressed       = NULL;
+  }
+  if (text && text->nlines > text->visible) {
+    lines     = (finger.y - y) / line_height(text);
+    scroll_to(text, text->scroll + lines);
+    finger.y -= lines * line_height(text);
+  }
+  else {
+    top->scroll += finger.y - y;                     /* layout_dialog() keeps it inside of the limits */
+    finger.y     = y;
+  }
+}
+
+/* May open or close dialogs */
+static void finger_up(int x, int y)
+{
+  int item = popup_item_at(x, y);
+
+  if (!finger.down) return;
+  finger.down = 0;
+  if (popup_open) {
+    if (item >= 0)           choose_item(item);
+    else if (!finger.moving) mouse_down(x, y);       /* Closes it, or opens another menu */
+  }
+  else if (pressed)        mouse_up(x, y);
+  else if (!finger.moving) mouse_down(x, y);
 }
 
 /* ---------- Keyboard ---------- */
@@ -1469,11 +1759,15 @@ static void handle_key(int key)
 
   switch (scan) {
   case KEY_ESC:
-    if (top->below) {                                /* The main menu stays */
+    if (pad_is_open()) set_focus(NULL);
+    else if (top->below) {                           /* The main menu stays */
       Widget *cancel = find_button(top->root, "C~ancel");
       if (cancel) activate_widget(cancel);
       else        CloseWin(NULL);
     }
+#ifdef TOUCH_CONTROLS
+    else sys_leave_to_background();                  /* What the back button does in other apps */
+#endif
     return;
   case KEY_TAB:
     move_focus(key_shifts & KB_SHIFT_FLAG ? -1 : 1);
@@ -1553,7 +1847,10 @@ void ProcessEvents(void)
     moved = px != mouse_cx || py != mouse_cy;
     mouse_cx = px;
     mouse_cy = py;
-    if (popup_open && moved) {               /* A resting mouse leaves the arrow keys alone */
+    if (TOUCH) {
+      if (moved) finger_move(mouse_cx, mouse_cy);
+    }
+    else if (popup_open && moved) {          /* A resting mouse leaves the arrow keys alone */
       int item = popup_item_at(mouse_cx, mouse_cy);
       if (item >= 0) item_selected = item;
     }
@@ -1563,8 +1860,8 @@ void ProcessEvents(void)
       int x = (int)(event.x / canvas_scale);
       int y = (int)(event.y / canvas_scale);
       switch (event.type) {
-      case MOUSE_DOWN:  mouse_down(x, y);               break;
-      case MOUSE_UP:    mouse_up(x, y);                 break;
+      case MOUSE_DOWN:  if (TOUCH) finger_down(x, y); else mouse_down(x, y); break;
+      case MOUSE_UP:    if (TOUCH) finger_up(x, y);   else mouse_up(x, y);   break;
       case MOUSE_WHEEL: mouse_wheel(x, y, event.wheel); break;
       }
       if (running && top) layout_all();              /* A new dialog may be open */

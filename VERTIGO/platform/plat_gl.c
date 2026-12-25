@@ -1,6 +1,7 @@
 /*
     OpenGL port of the Vertigo flight simulator.
-    OpenGL 3.3 core renderer: one shader, one vertex buffer, multisampling.
+    Renderer for OpenGL 3.3 core and OpenGL ES 3.0: one shader, one vertex buffer,
+    multisampling.
 
     The game sorts its polygons by distance itself, so there is no depth
     buffer. Triangles only have to be drawn in the order they arrive.
@@ -35,8 +36,11 @@ typedef float         GLfloat;
 #define GL_FALSE                 0
 #define GL_TRUE                  1
 #define GL_TRIANGLES             0x0004
+#define GL_SRC_ALPHA             0x0302
+#define GL_ONE_MINUS_SRC_ALPHA   0x0303
 #define GL_CULL_FACE             0x0B44
 #define GL_DEPTH_TEST            0x0B71
+#define GL_BLEND                 0x0BE2
 #define GL_UNSIGNED_BYTE         0x1401
 #define GL_FLOAT                 0x1406
 #define GL_NEAREST               0x2600
@@ -63,6 +67,7 @@ typedef float         GLfloat;
   X(void,   glClear,                (GLbitfield mask)) \
   X(void,   glEnable,               (GLenum what)) \
   X(void,   glDisable,              (GLenum what)) \
+  X(void,   glBlendFunc,            (GLenum source, GLenum destination)) \
   X(void,   glGetIntegerv,          (GLenum what, GLint *value)) \
   X(void,   glDrawArrays,           (GLenum mode, GLint first, GLsizei count)) \
   X(void,   glGenVertexArrays,      (GLsizei n, GLuint *ids)) \
@@ -114,8 +119,20 @@ static GpuVertex *staging;
 static int        staging_capacity;
 static double     frame_time = 1.0 / 60;      /* Seconds a frame should be shown */
 
+/* The graphics processors of phones draw one small tile of the picture at a time,
+   and can reduce the samples of a tile before it goes to the memory. That only
+   works when the window itself has them. With a buffer of our own, as on the other
+   systems, all samples would have to travel to the memory and back. */
+#ifdef OPENGL_ES
+#  define MULTISAMPLED_WINDOW 1
+#  define SHADER_VERSION "#version 300 es\nprecision highp float;\n"
+#else
+#  define MULTISAMPLED_WINDOW 0
+#  define SHADER_VERSION "#version 330 core\n"
+#endif
+
 static const char vertex_source[] =
-  "#version 330 core\n"
+  SHADER_VERSION
   "layout(location = 0) in vec2 position;\n"
   "layout(location = 1) in vec4 color;\n"
   "uniform vec2 scale;\n"
@@ -126,7 +143,7 @@ static const char vertex_source[] =
   "}\n";
 
 static const char fragment_source[] =
-  "#version 330 core\n"
+  SHADER_VERSION
   "flat in vec4 vertex_color;\n"
   "out vec4 fragment_color;\n"
   "void main() {\n"
@@ -186,13 +203,16 @@ int gl_init(void)
   glVertexAttribPointer(1, 4, GL_UNSIGNED_BYTE, GL_TRUE, sizeof(GpuVertex),
                         (void *)offsetof(GpuVertex, color));
 
-  glGenFramebuffers(1, &framebuffer);
-  glGenRenderbuffers(1, &renderbuffer);
-  glGetIntegerv(GL_MAX_SAMPLES, &samples);
-  if (samples > 8) samples = 8;
-  glEnable(GL_MULTISAMPLE);
+  if (!MULTISAMPLED_WINDOW) {
+    glGenFramebuffers(1, &framebuffer);
+    glGenRenderbuffers(1, &renderbuffer);
+    glGetIntegerv(GL_MAX_SAMPLES, &samples);
+    if (samples > 8) samples = 8;
+    glEnable(GL_MULTISAMPLE);
+  }
   glDisable(GL_DEPTH_TEST);
   glDisable(GL_CULL_FACE);
+  glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
 
   buffer_w = buffer_h = 0;
   ready    = 1;
@@ -265,7 +285,7 @@ static unsigned int dim(unsigned int color, float brightness)
 
 void gl_present(const Layer *layers, int nlayers, int width, int height)
 {
-  int i, j, total = 0;
+  int i, j, first, total = 0;
   GpuVertex *out;
 
   if (!ready || width <= 0 || height <= 0) {
@@ -302,8 +322,10 @@ void gl_present(const Layer *layers, int nlayers, int width, int height)
   }
 
   update_swap_interval();
-  resize_buffers(width, height);
-  glBindFramebuffer(GL_FRAMEBUFFER, framebuffer);
+  if (!MULTISAMPLED_WINDOW) {
+    resize_buffers(width, height);
+    glBindFramebuffer(GL_FRAMEBUFFER, framebuffer);
+  }
   glViewport(0, 0, width, height);
   glClearColor(0, 0, 0, 1);
   glClear(GL_COLOR_BUFFER_BIT);
@@ -314,12 +336,18 @@ void gl_present(const Layer *layers, int nlayers, int width, int height)
     glBindVertexArray(vertex_array);
     glBindBuffer(GL_ARRAY_BUFFER, vertex_buffer);
     glBufferData(GL_ARRAY_BUFFER, total * sizeof(GpuVertex), staging, GL_STREAM_DRAW);
-    glDrawArrays(GL_TRIANGLES, 0, total);
+    for (i = first = 0; i < nlayers; first += layers[i++].bmp->count) {
+      if (layers[i].blend) glEnable(GL_BLEND);
+      else                 glDisable(GL_BLEND);
+      if (layers[i].bmp->count) glDrawArrays(GL_TRIANGLES, first, layers[i].bmp->count);
+    }
   }
 
-  glBindFramebuffer(GL_READ_FRAMEBUFFER, framebuffer);
-  glBindFramebuffer(GL_DRAW_FRAMEBUFFER, 0);
-  glBlitFramebuffer(0, 0, width, height, 0, 0, width, height, GL_COLOR_BUFFER_BIT, GL_NEAREST);
+  if (!MULTISAMPLED_WINDOW) {
+    glBindFramebuffer(GL_READ_FRAMEBUFFER, framebuffer);
+    glBindFramebuffer(GL_DRAW_FRAMEBUFFER, 0);
+    glBlitFramebuffer(0, 0, width, height, 0, 0, width, height, GL_COLOR_BUFFER_BIT, GL_NEAREST);
+  }
   sys_swap_buffers();
   limit_frame_rate();
 }

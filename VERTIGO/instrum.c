@@ -302,9 +302,9 @@ void show_ALT(int xcorn, int ycorn)
 
  polygon(active_page, 4,corners, WHITE);
 
- charx=text_length(font_med,"O");
- chary=text_height(font_med);
- printg(active_page, font_med, feet/100,3, xcorn+50*xscale-2.5*charx,ycorn+50*yscale-0.8*chary, WHITE);
+ charx=text_length(font_dial,"O");
+ chary=text_height(font_dial);
+ printg(active_page, font_dial, feet/100,3, xcorn+50*xscale-2.5*charx,ycorn+50*yscale-0.8*chary, WHITE);
 }
 
 
@@ -358,8 +358,8 @@ void show_COMP(int xcorn, int ycorn)
 
  show_COMP_dial(xcorn,ycorn);
 
- charx=text_length(font_med,"O");
- chary=text_height(font_med);
+ charx=text_length(font_dial,"O");
+ chary=text_height(font_dial);
 
  head=-azi*180/PI; /* Azimuth increases counter-clockwise, heading clockwise */
  headmax=head+40;
@@ -381,30 +381,30 @@ void show_COMP(int xcorn, int ycorn)
 
      switch(deghead) {
 
-     case   0: textout(active_page, font_med, "N", 
+     case   0: textout(active_page, font_dial, "N", 
                       xcorn+(50-(i-head)*0.75)*xscale-0.5*charx,
                       ycorn+38*yscale, WHITE);
                break;
-     case  90: textout(active_page, font_med, "E", 
+     case  90: textout(active_page, font_dial, "E", 
                       xcorn+(50-(i-head)*0.75)*xscale-0.5*charx,
                       ycorn+38*yscale, WHITE);
                break;
-     case 180: textout(active_page, font_med, "S", 
+     case 180: textout(active_page, font_dial, "S", 
                       xcorn+(50-(i-head)*0.75)*xscale-0.5*charx,
                       ycorn+38*yscale, WHITE);
                break;
-     case 270: textout(active_page, font_med, "W", 
+     case 270: textout(active_page, font_dial, "W", 
                       xcorn+(50-(i-head)*0.75)*xscale-0.5*charx,
                       ycorn+38*yscale, WHITE);
                break;
 
      default:  if (deghead > 99) {
-                  printg(active_page, font_med, deghead/10,2, 
+                  printg(active_page, font_dial, deghead/10,2, 
                   xcorn+(50-(i-head)*0.75)*xscale-charx,
                   ycorn+38*yscale, WHITE);
                }
                else {
-                  printg(active_page, font_med, deghead/10,1, 
+                  printg(active_page, font_dial, deghead/10,1, 
                   xcorn+(50-(i-head)*0.75)*xscale-charx,
                   ycorn+38*yscale, WHITE);
                }
@@ -551,8 +551,8 @@ void show_HOR(int xcorn, int ycorn)
  }
 
  
- charx=text_length(font_med,"M");
- chary=text_height(font_med);
+ charx=text_length(font_dial,"M");
+ chary=text_height(font_dial);
  
 
  for (i=-18; i<17; i++) {
@@ -571,7 +571,7 @@ void show_HOR(int xcorn, int ycorn)
      vin = abs(i);
      if (vin > 9) vin = 18 - vin;
      sprintf(text,"%d",vin);
-     textprintf(active_page, font_med, 
+     textprintf(active_page, font_dial, 
                 xcorn+(50-sin_roll*upvink)*xscale-0.5*charx,
                 ycorn+(50-cos_roll*upvink)*yscale-0.5*chary, WHITE,
                 "%d",vin);
@@ -1568,7 +1568,7 @@ void hud()
 
      printg(active_page, font_med, active_waypoint+1,2, 445*xscl,330*yscl, LIGHTGREEN);
 
-     textout(active_page, font_med, waypointlst[active_waypoint].ident, 460*xscl,330*yscl, LIGHTGREEN);
+     textout(active_page, font_med, waypointlst[active_waypoint].ident, 445*xscl+3*charx,330*yscl, LIGHTGREEN);
 
      printg(active_page, font_med, distance/1852.0,3, 445*xscl,340*yscl, LIGHTGREEN);
 
@@ -1634,7 +1634,7 @@ void hud()
     for (i=0; i<nguns; i++)
         nrounds += gun[i].nrounds;
     textout(active_page, font_med, "GUN", 180*xscl,320*yscl, LIGHTGREEN);
-    printg(active_page, font_med, nrounds,4, 200*xscl,320*yscl, LIGHTGREEN);
+    printg(active_page, font_med, nrounds,4, 180*xscl+4*charx,320*yscl, LIGHTGREEN);
     if (selected_target >= 0) {
        target_box();
        if (HUDmode == AIRAIR)

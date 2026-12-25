@@ -56,7 +56,7 @@ int makecol(int r, int g, int b)
 unsigned int resolve_color(unsigned int color)
 {
   if (color & COLOR_IS_RGB)
-    return 0xFF000000u | (color & 0xFFFFFF);
+    return (255 - (color >> 25) * 2) << 24 | (color & 0xFFFFFF);
   return current_palette[color & 255];
 }
 

@@ -1,0 +1,59 @@
+
+                 Vertigo on a phone or tablet
+                 ============================
+
+STICK       Put the right thumb down in the lower right corner and
+            move it. Where it comes down is the center. Lift it, and
+            the stick returns to the middle.
+            Towards you (down) raises the nose.
+
+THR         The throttle stays where you leave it. The orange part
+            at its upper end is the afterburner.
+
+RUDDER      Put the thumb down anywhere on it and move sideways. It
+            also steers the wheels on the ground.
+
+TRIM        Hold it until the aircraft flies on without the stick.
+
+VIEW        Cockpit, trail, around the aircraft, tower or carrier.
+            One finger on the free part of the screen turns the view,
+            two taps look ahead again. Two fingers change the distance
+            and the scale of the map.
+
+HUD         Navigation, landing (ILS), and the gun sights.
+
+MORE        Everything else. Touch beside it to close it.
+
+MENU        Also the back button. "New flight" chooses another
+            aircraft and place.
+
+Only the buttons that the aircraft has are shown. The bright ones are
+switched on.
+
+
+Take-off
+--------
+Release the wheel brakes, FLAPS DOWN once or twice, throttle forward.
+Keep to the runway with the rudder, and pull the stick at 120 to 150
+knots. Then GEAR and FLAPS UP.
+
+
+Tilting instead of the stick
+----------------------------
+Program Setup / Controls has the choice. Turn the phone like a steering
+wheel to roll, and move its upper edge towards you to raise the nose.
+How you hold it when the flight begins or goes on is the middle. CENTER
+TILT sets it again.
+
+
+Game pad
+--------
+Left stick      Stick                 A        Guns, OK in the menus
+Right stick     Rudder                B        Wheel brakes, back
+L2 / R2         Throttle              X        Landing gear
+L1 / R1         Trim                  Y        View
+Start           Menu                  Select   Pause
+Cross           Look around, move in the menus
+Press left stick: air brake           Press right stick: look ahead
+
+A keyboard works as in "Keys".

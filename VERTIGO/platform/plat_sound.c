@@ -34,6 +34,7 @@ DIGI_DRIVER *digi_driver = &driver;
 
 static Voice voices[NVOICES];
 static int   sound_open;
+int          output_rate = OUTPUT_RATE;
 
 /* ---------- Mixing ---------- */
 
@@ -173,7 +174,7 @@ static void set_voice(Voice *v, int vol, int pan, int freq, int loop)
   if (pan > 255) pan = 255;
   v->left  = gain * (pan > 128 ? (255 - pan) / 127.0f : 1);
   v->right = gain * (pan < 128 ? pan / 128.0f : 1);
-  v->step  = (double)v->sample->rate / OUTPUT_RATE * (freq < 1 ? 1 : freq) / 1000;
+  v->step  = (double)v->sample->rate / output_rate * (freq < 1 ? 1 : freq) / 1000;
   v->loop  = loop;
 }
 

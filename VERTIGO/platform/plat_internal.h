@@ -25,6 +25,9 @@
 /* Colors below 256 are palette indices, resolved when the frame is shown */
 #define COLOR_IS_RGB 0x01000000
 
+/* The bits above hold the transparency, so that 0 is opaque: what makecol() gives */
+#define SEE_THROUGH(color, percent) ((int)((color) | (unsigned int)((percent) * 127 / 100) << 25))
+
 typedef struct Vertex {
   float        x, y;
   unsigned int color;
@@ -47,9 +50,10 @@ typedef struct Layer {
   const BITMAP *bmp;
   float         scale, offset_x, offset_y;          /* To window pixels */
   float         brightness;
+  int           blend;                              /* It has transparent colors */
 } Layer;
 
-int  gl_init(void);                                 /* The context has to be current */
+int  gl_init(void);                                 /* The context has to be current. Again if it was lost. */
 void gl_shutdown(void);
 void gl_present(const Layer *layers, int nlayers, int width, int height);
 
@@ -84,9 +88,45 @@ void close_event(void);
 void repaint_event(void);
 void toggle_fullscreen(void);
 
+/* Phones and tablets have no keyboard or mouse. The menus are larger there, and
+   work with fingers. plat_touch.c adds a stick, a throttle and buttons. */
+#ifdef TOUCH_CONTROLS
+#  define TOUCH 1
+
+#  define MAX_FINGERS 10
+enum { FINGER_DOWN, FINGER_MOVE, FINGER_UP };
+void finger_event(int finger, int phase, int x, int y);        /* Window pixels */
+void back_event(void);                              /* The back button of Android */
+int  is_flying(void);                               /* And not in a menu or a pause */
+
+/* ---------- plat_touch.c ---------- */
+
+void touch_begin_flight(void);
+void touch_end_flight(void);                        /* Also for a pause: lets go of everything */
+void touch_finger(int finger, int phase, float x, float y);
+void touch_update(void);                            /* Once for each frame */
+void touch_draw(Layer *layer, int flying);
+void touch_next_view(void);
+void touch_move_throttle(float change);             /* Of the full range */
+
+/* ---------- The system layer, on systems with a touch screen ---------- */
+
+float sys_pixels_per_dp(void);                      /* There are 160 dp to an inch */
+void  sys_safe_area(int *left, int *top, int *right, int *bottom);   /* Margins, in pixels */
+void  sys_leave_to_background(void);
+
+/* Where "up" is, as a vector on the screen: to the right, up, towards the player.
+   Returns 0 if there is no sensor. */
+int   sys_read_tilt(float up[3]);
+void  sys_enable_tilt(int on);
+#else
+#  define TOUCH 0
+#endif
+
 /* ---------- plat_sound.c ---------- */
 
 #define OUTPUT_RATE 44100
+extern int output_rate;                             /* sys_open_sound() may change it */
 
 /* Called by the system layer, holding the sound lock: 16 bit stereo */
 void mix_audio(short *out, int frames);
@@ -102,7 +142,11 @@ typedef struct JoystickState {
 
 void init_joystick_defaults(void);
 
-/* ---------- The system layer: plat_win32.c or plat_sdl.c ---------- */
+#ifdef TOUCH_CONTROLS
+void touch_read_joystick(JoystickState *state);     /* In plat_touch.c */
+#endif
+
+/* ---------- The system layer: plat_win32.c, plat_sdl.c or plat_android.c ---------- */
 
 int          sys_init(void);
 void         sys_shutdown(void);
@@ -113,7 +157,7 @@ unsigned int sys_msec(void);                        /* Starts again from 0 at 2^
 double       sys_seconds(void);                     /* Precise */
 void         sys_sleep(int msec);
 
-/* Opens a hidden window with an OpenGL 3.3 core context.
+/* Opens a hidden window with an OpenGL 3.3 core context, or OpenGL ES 3.0.
    Returns 0 with a reason in allegro_error if that fails. */
 int          sys_open_window(void);
 void         sys_show_window(void);
