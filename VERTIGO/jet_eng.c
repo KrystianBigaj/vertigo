@@ -249,7 +249,10 @@
       /* Harrier */
       /* ground-cushion-effect kludge
       tager bl.a ikke hensyn til attitude */
-      float gndeffect = 1+0.2*(1/(z-groundalt(x,y)));
+      float height    = z-groundalt(x,y);
+      /* At 1 meter it is 120 percent. Closer to the ground it would go on to infinity, and
+         throw the aircraft into the air again when it hits the ground. */
+      float gndeffect = 1+0.2/(height > 1 ? height : 1);
       float cosvect   = cos(jengine[i].vectorpos*PI/180);
       float sinvect   = sin(jengine[i].vectorpos*PI/180);
 
