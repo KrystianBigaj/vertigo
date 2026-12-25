@@ -12,6 +12,7 @@ typedef struct {
    int        color;
 	} light;
 
+float draw_distance(float original);
 void setup_sweep_buffer();
 void update_sweep_graphics();
 void local_filled_poly_to_queue(polygon_struct *flade, int id, cartvektor pos, float light, ori_vector orient);

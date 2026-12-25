@@ -89,6 +89,13 @@ cartvektor svmult(float a, cartvektor b);
 
 
 
+/* Written after everything else, so that older versions of the program can read the
+   file too. Files without it are from the time when the landscape was drawn to 10 km
+   at most. */
+static const int settings_version=1;
+
+
+
 void save_config(void)
 {
  extern void warningmessage(char *text);
@@ -147,6 +154,7 @@ void save_config(void)
  fwrite(&show_plane_inside ,sizeof(bool) ,1,fp);
  fwrite(&smooth_pan        ,sizeof(bool) ,1,fp);
  fwrite(&graphmode         ,sizeof(int)  ,1,fp);
+ fwrite(&settings_version  ,sizeof(int)  ,1,fp);
  fclose(fp);
 }
 
@@ -167,7 +175,7 @@ static void check_config(void)
  if (!(start_loc_selection >= RWY_00 && start_loc_selection <= MOON_ALT)) start_loc_selection = RWY_00;
  if (!(graphmode >= R640X480 && graphmode <= R1024X768))            graphmode = R640X480;
  if (!(groundtype >= 0 && groundtype <= 1))                         groundtype = 1;
- if (!(ground_view >= 4 && ground_view <= 10))                      ground_view = 8;
+ if (!(ground_view >= min_ground_view && ground_view <= max_ground_view)) ground_view = default_ground_view;
  if (!(ncalcperframe >= 1 && ncalcperframe <= 100))                 ncalcperframe = 6;
  if (!(scrndiag >= 10 && scrndiag <= 50))                           scrndiag = 16;
  if (!(viewdist >= 0.099 && viewdist <= 5.001))                     viewdist = 0.20;
@@ -185,6 +193,7 @@ static void check_config(void)
 void load_config(void)
 {
  FILE *fp;
+ int version;
 
  if(!(fp=fopen(cnf_file,"rb"))) {
           errormessage("Cannot open configuration file.");
@@ -279,6 +288,8 @@ void load_config(void)
       load_conf_error();
   if(fread(&graphmode,sizeof(int),1,fp)!=1)
       load_conf_error();
+ if(fread(&version,sizeof(int),1,fp)!=1) version=0;
+ if(version < 1 && ground_view >= 4 && ground_view <= 10) ground_view*=5;
  fclose(fp);
  check_config();
 }

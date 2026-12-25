@@ -302,7 +302,7 @@ short map_zoom=(mapsize-1)/8;
 cartvektor wind,v_air;
 float wind_direction, wind_speed;
 
-short ground_view=8;
+short ground_view=default_ground_view;
 
 float meatball_tilt, ldg_aim_offset, desired_ldg_spd, desired_ldg_AOA;
 

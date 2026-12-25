@@ -158,9 +158,10 @@ void setup_palette()
      r=(r*(4-i)+32*i)/4;
      g=(g*(4-i)+32*i)/4;
      b=(b*(4-i)+32*i)/4;
-	 verpal[i+j*4+32].r=r;
-	 verpal[i+j*4+32].g=g;
-	 verpal[i+j*4+32].b=b;
+	 /* Without illum, the sea was as bright at night as on a sunny day */
+	 verpal[i+j*4+32].r=r*illum;
+	 verpal[i+j*4+32].g=g*illum;
+	 verpal[i+j*4+32].b=b*illum;
      colortable[BLUE_HAZE][i+j*4]=i+j*4+32;
   }
  }
@@ -628,7 +629,7 @@ void draw_object(int id, cartvektor pos)
  view_to_obj=svmult(normfak,view_to_obj);
 
  /* Is object visible? */
- if ( (distance < object[id].max_draw_dist) &&
+ if ( (distance < draw_distance(object[id].max_draw_dist)) &&
       ( (VPRIK(view_to_obj,viewfront) > cos_diag) ||
       (distance < object[id].always_draw_dist))) {
 
@@ -708,7 +709,7 @@ short find_ground_color(float lighting, float dist, short gnd_col)
 
 void draw_poly_map()
 {
- #define poly_grid 10
+ #define poly_grid max_ground_view
  #define poly_mask 1000
  #define cos_diag_num 10
  typedef struct {
@@ -722,7 +723,8 @@ void draw_poly_map()
  const int mapwidth=mapsize-1;
  int indx,indy;
  cartvektor edge1,edge2,normvector,view;
- mapvertex poly_map[poly_grid*2+2][poly_grid*2+2];
+ static mapvertex poly_map[poly_grid*2+2][poly_grid*2+2]; /* Too large for the stack of some systems */
+ const float view_radius=ground_view*(float)poly_mask;
  int cos_diag_idx;
  float cos_diag_modif[cos_diag_num]={
                           0.0,
@@ -743,8 +745,8 @@ void draw_poly_map()
 
  sx= (int) (viewx/poly_mask);
  sy= (int) (viewy/poly_mask);
- for (ix=sx-poly_grid; ix<sx+poly_grid+1; ix++) {
-  for (iy=sy-poly_grid; iy<sy+poly_grid+1; iy++) {
+ for (ix=sx-ground_view; ix<sx+ground_view+1; ix++) {
+  for (iy=sy-ground_view; iy<sy+ground_view+1; iy++) {
    idx_x=ix-sx+poly_grid;
    idx_y=iy-sy+poly_grid;
    indx=(int)ix % mapwidth;
@@ -763,6 +765,15 @@ void draw_poly_map()
    cartvektor view_to_obj;
    float distance=sqrt(SQR(poly_map[idx_x][idx_y].pos.x-viewx)+SQR(poly_map[idx_x][idx_y].pos.y-viewy)+SQR(poly_map[idx_x][idx_y].pos.z-viewz));
    float normfak=1/distance;
+#ifdef OPENGL_PORT
+   const float hazy_dist=0; /* See haze_at() */
+
+   /* The landscape ends in a circle, and not with the corners of a square */
+   if (SQR(poly_map[idx_x][idx_y].pos.x+poly_mask/2-viewx)+
+       SQR(poly_map[idx_x][idx_y].pos.y+poly_mask/2-viewy) > SQR(view_radius)) continue;
+#else
+   const float hazy_dist=distance/view_radius;
+#endif
 
    view_to_obj.x=poly_map[idx_x][idx_y].pos.x-viewx;
    view_to_obj.y=poly_map[idx_x][idx_y].pos.y-viewy;
@@ -797,7 +808,7 @@ void draw_poly_map()
                          poly_map[idx_x][idx_y+1].pos,
                          poly_map[idx_x][idx_y].pos,
                          lighting,
-                         find_ground_color(lighting,distance/(ground_view*1000),gnd_col)
+                         find_ground_color(lighting,hazy_dist,gnd_col)
                          );
         #ifdef TIMESTAT
            clock_start(7);
@@ -827,7 +838,7 @@ void draw_poly_map()
                          poly_map[idx_x][idx_y+1].pos,
                          poly_map[idx_x+1][idx_y].pos,
                          lighting+0.41,
-                         find_ground_color(lighting+0.2,distance/(ground_view*1000),gnd_col)
+                         find_ground_color(lighting+0.2,hazy_dist,gnd_col)
                          );
         #ifdef TIMESTAT
            clock_start(7);
@@ -895,28 +906,36 @@ static int compare_dist(const void *a, const void *b)
 
 
 
-void sort_poly_queue(void)
-/* Sorting polygons by distance to viewer */
+static void copy_sorted_queue(poly_scrcoord *sorted)
 /* Sorts indices instead of whole structures, as this is faster */
 {
- static sortinfo      to_sort[max_poly_queue_length];
- static poly_scrcoord poly_temp[max_poly_queue_length];
- int                  i;
-
- #ifdef TIMESTAT
-   clock_start(2);
- #endif
+ static sortinfo to_sort[max_poly_queue_length];
+ int             i;
 
  for (i=0; i<poly_queue_length; i++) {
      to_sort[i].id   = i;
      to_sort[i].dist = poly_queue[i].dist;
-     poly_temp[i]    = poly_queue[i];
  }
 
  qsort(to_sort, poly_queue_length, sizeof(sortinfo), compare_dist);
 
  for (i=0; i<poly_queue_length; i++)
-     poly_queue[i]=poly_temp[to_sort[i].id];
+     sorted[i]=poly_queue[to_sort[i].id];
+}
+
+
+
+void sort_poly_queue(void)
+/* Sorting polygons by distance to viewer */
+{
+ static poly_scrcoord poly_temp[max_poly_queue_length];
+
+ #ifdef TIMESTAT
+   clock_start(2);
+ #endif
+
+ copy_sorted_queue(poly_temp);
+ memcpy(poly_queue, poly_temp, poly_queue_length*sizeof(poly_scrcoord));
 
  #ifdef TIMESTAT
    clock_stop(2);
@@ -925,7 +944,22 @@ void sort_poly_queue(void)
 
 
 
-void draw_poly_queue(void)
+#ifdef OPENGL_PORT
+static int hazy_color(int color, float haze, int haze_color)
+/* Between two colors of the palette */
+{
+ const RGB *c=&verpal[color & 255];
+ const RGB *h=&verpal[haze_color & 255];
+
+ return(makecol((c->r+(h->r-c->r)*haze)*255/63,
+                (c->g+(h->g-c->g)*haze)*255/63,
+                (c->b+(h->b-c->b)*haze)*255/63));
+}
+#endif
+
+
+
+static void draw_polygons(const poly_scrcoord *queue, int n)
 /* Draw polygons in the queue, using fill pattern for light source shading */
 {
  int i;
@@ -950,7 +984,7 @@ void draw_poly_queue(void)
    clock_start(3);
  #endif
 
- for (i=0; i<poly_queue_length; i++) {
+ for (i=0; i<n; i++) {
 
   if (many_colors==false){
 	  /*
@@ -968,13 +1002,13 @@ void draw_poly_queue(void)
           break;
      };
 	 */
-     tmpcol=poly_queue[i].color;
+     tmpcol=queue[i].color;
 	
   }
   else {
-        short col=poly_queue[i].color;
+        short col=queue[i].color;
         if ((col < 16) && (col>=0) ){
-          tmpcol=colortable[col][poly_queue[i].fill];
+          tmpcol=colortable[col][queue[i].fill];
         }
         if (col >= 16) {
           tmpcol=col;
@@ -984,13 +1018,53 @@ void draw_poly_queue(void)
         }
   }
 
-  polygon(active_page, poly_queue[i].nedges,poly_queue[i].scr_coords, tmpcol);
+#ifdef OPENGL_PORT
+  if (queue[i].haze > 0)
+    polygon(active_page, queue[i].nedges,queue[i].scr_coords, hazy_color(tmpcol,queue[i].haze,queue[i].haze_color));
+  else
+#endif
+  polygon(active_page, queue[i].nedges,queue[i].scr_coords, tmpcol);
  }
- poly_queue_length=0;
 
  #ifdef TIMESTAT
    clock_stop(3);
  #endif
+}
+
+
+
+void draw_poly_queue(void)
+{
+ draw_polygons(poly_queue, poly_queue_length);
+ poly_queue_length=0;
+}
+
+
+
+/* The sorted landscape is kept apart, as what stands on it uses the queue too */
+static poly_scrcoord ground_queue[max_poly_queue_length];
+static int           ground_queue_length=0;
+static int           ground_drawn=0;
+
+static void prepare_ground()
+{
+ draw_poly_map();
+ copy_sorted_queue(ground_queue);
+ ground_queue_length=poly_queue_length;
+ ground_drawn=0;
+ poly_queue_length=0;
+}
+
+
+
+static void draw_ground_to(float dist)
+/* Goes on with the landscape, from the far end up to this distance */
+{
+ int first=ground_drawn;
+
+ while (ground_drawn < ground_queue_length && ground_queue[ground_drawn].dist > dist)
+    ground_drawn++;
+ draw_polygons(ground_queue+first, ground_drawn-first);
 }
 
 
@@ -1158,64 +1232,12 @@ void sym_explode(cartvektor pos)
 }
 
 
-void draw_targets()
-{
- int i;
- for (i=0; i<ntargets; i++)
-     if (target[i].strength > target[i].nhits)
-        draw_object(TARGET, target[i].pos);
-}
-
-
-
-void draw_sun()
-{
-	update_sun(running_time);
-	sun_to_poly_queue();
-	update_lightvector();
-}
-
-
-
-void outside()
+static void draw_airfield()
+/* Runway, buildings, lights and wind bag */
 {
  cartvektor pos;
  int i;
 
- update_view_margins();
-
- /* slet skaerm */
- #ifdef TIMESTAT
-    clock_start(4);
- #endif
- filled_horizon();
- #ifdef TIMESTAT
-    clock_stop(4);
- #endif
-
- if (groundtype==0) {
-	flatground(10,100,DARKGRAY);
-	flatground(10,1000,BROWN);
-	draw_stars();
-	draw_sun();
-	sort_poly_queue();
-	draw_poly_queue();
- }
- else {
-       draw_stars();
-	   draw_sun();
-	   sort_poly_queue();
-	   draw_poly_queue();
-       draw_poly_map();
-       sort_poly_queue();
-       if (poly_queue_length > 0) horizon_color=poly_queue[0].color;
-       draw_poly_queue();
-
-
-       if ( viewz < groundalt(viewx,viewy)+3000 ) dot_ground(10,100);
- }
-
- if (world == EARTH) {
  for (i=0; i<nobjectpos; i++) {
    pos.x=file_objectpos[i].pos.x;
    pos.y=file_objectpos[i].pos.y;
@@ -1250,30 +1272,148 @@ void outside()
  draw_poly_queue();
 
  if (running_time > 17.75 || running_time < 6.25) draw_airfield_lights();
- }
 
  /* tower */
  if (viewpoint!=4) { /* view tower from outside */
-	if (world==EARTH) {
-		pos.x=1200; pos.y=50; pos.z=airfieldalt;
-		draw_object(TOWER,pos);
-	}
+	pos.x=1200; pos.y=50; pos.z=airfieldalt;
+	draw_object(TOWER,pos);
  }
  else tower(); /* view tower from the inside */
- 
- if (world==EARTH) {
-	pos.x=1300; pos.y=40; pos.z=airfieldalt;
-	draw_object(WINDBAG,pos);
-	draw3d(pos.x,pos.y,pos.z,pos.x,pos.y,pos.z+6.8, GRAY_SHADE);
+
+ pos.x=1300; pos.y=40; pos.z=airfieldalt;
+ draw_object(WINDBAG,pos);
+ draw3d(pos.x,pos.y,pos.z,pos.x,pos.y,pos.z+6.8, GRAY_SHADE);
+ sort_poly_queue();
+ draw_poly_queue();
+}
+
+
+
+/* The airfield, the carrier and the targets */
+enum {SITE_AIRFIELD, SITE_CARRIER, SITE_TARGETS}; /* The last one plus the number of the target */
+
+typedef struct {
+   int        id;
+   float      dist;  /* From the viewer to its nearest part */
+   } site;
+
+#define maxnsites (SITE_TARGETS+maxntargets)
+
+static void add_site(site *list, int *n, int id, cartvektor pos, float radius)
+/* Sorted, with the most distant one first */
+{
+ int i;
+ float dist=sqrt(SQR(pos.x-viewx)+SQR(pos.y-viewy)+SQR(pos.z-viewz))-radius;
+
+ for (i=(*n)++; i>0 && list[i-1].dist<dist; i--) list[i]=list[i-1];
+ list[i].id  =id;
+ list[i].dist=dist;
+}
+
+
+
+static int find_sites(site *list)
+{
+ int i, n=0;
+
+ if (world == EARTH) {
+    cartvektor pos;
+
+    pos.x=1850; pos.y=0; pos.z=airfieldalt;
+    add_site(list,&n, SITE_AIRFIELD, pos, 800);
+    add_site(list,&n, SITE_CARRIER, get_carrier_pos(), 200);
+ }
+ for (i=0; i<ntargets; i++)
+     if (target[i].strength > target[i].nhits)
+        add_site(list,&n, SITE_TARGETS+i, target[i].pos, 50);
+ return(n);
+}
+
+
+
+static void draw_site(int id)
+{
+ if (id==SITE_AIRFIELD)     draw_airfield();
+ else if (id==SITE_CARRIER) draw_carrier();
+ else {
+    draw_object(TARGET, target[id-SITE_TARGETS].pos);
+    sort_poly_queue();
+    draw_poly_queue();
+ }
+}
+
+
+
+static void draw_ground_and_sites()
+/* What stands on the ground cannot be sorted together with it, as it would get lost
+   in triangles of a square km. It was drawn after all of the landscape before, and
+   could be seen through the hills. Now the hills in front of it come later. */
+{
+ /* The dist of a triangle is the one of its middle. This is how much farther away
+    one of its corners can be. */
+ const float triangle_reach=800;
+ const float dotted=1500;  /* The dots are on the ground, but below everything else */
+ bool        ground_done=(groundtype==0);
+ site        list[maxnsites];
+ int         i, n=find_sites(list);
+
+ for (i=0; i<=n; i++) {
+   float behind = (i<n) ? list[i].dist-triangle_reach : 0;
+
+   if (!ground_done) {
+     if (behind < dotted) {
+       draw_ground_to(-1);
+       if ( viewz < groundalt(viewx,viewy)+3000 ) dot_ground(10,100);
+       ground_done=true;
+     }
+     else draw_ground_to(behind);
+   }
+   if (i<n) draw_site(list[i].id);
+ }
+}
+
+
+
+void draw_sun()
+{
+	update_sun(running_time);
+	sun_to_poly_queue();
+	update_lightvector();
+}
+
+
+
+void outside()
+{
+ update_view_margins();
+
+ /* slet skaerm */
+ #ifdef TIMESTAT
+    clock_start(4);
+ #endif
+ filled_horizon();
+ #ifdef TIMESTAT
+    clock_stop(4);
+ #endif
+
+ if (groundtype==0) {
+	flatground(10,100,DARKGRAY);
+	flatground(10,1000,BROWN);
+	draw_stars();
+	draw_sun();
 	sort_poly_queue();
 	draw_poly_queue();
  }
+ else {
+       draw_stars();
+	   draw_sun();
+	   sort_poly_queue();
+	   draw_poly_queue();
+       prepare_ground();
+ }
 
- draw_targets();
- sort_poly_queue();
- draw_poly_queue();
-
- if (world==EARTH) draw_carrier();
+ draw_ground_and_sites();
+ if (world!=EARTH && viewpoint==4) tower();
 
  draw_propellers();
  if (poly_plane_id[current_model]==F14) update_sweep_graphics();

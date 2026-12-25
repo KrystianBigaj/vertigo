@@ -332,6 +332,10 @@ void polygon(BITMAP *bmp, int vertices, const float *points, int color)
   float area = 0;
 
   if (n < 3) return;
+  if (n == 3) {                      /* Most of them, as the landscape is made of triangles */
+    add_triangle(bmp, points[0], points[1], points[2], points[3], points[4], points[5], color);
+    return;
+  }
   if (n > MAX_POLY_EDGES) n = MAX_POLY_EDGES;
 
   for (i = 0; i < n; i++) {

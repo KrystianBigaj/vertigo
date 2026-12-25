@@ -648,7 +648,7 @@ void draw_carrier_lights()
  int i;
  for (i=0; i<NCARRIERLIGHTS; i++){
      draw_rot_point(lightlist[i].pos,carrier_pos,carr_orient,
-                    lightlist[i].color,lightlist[i].showdist,
+                    lightlist[i].color,draw_distance(lightlist[i].showdist),
                     lightlist[i].bright,0);
  }
 }

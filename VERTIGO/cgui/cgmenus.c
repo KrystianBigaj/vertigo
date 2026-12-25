@@ -192,8 +192,8 @@ void catch_edit_geom(void *data) {
     if (cdiag > 50) cdiag = 50;
     if (cvdist < 10) cvdist = 10;
     if (cvdist > 500) cvdist = 500;
-    if (cdraw_dist <  4) cdraw_dist =  4;
-    if (cdraw_dist > 10) cdraw_dist = 10;
+    if (cdraw_dist < min_ground_view) cdraw_dist = min_ground_view;
+    if (cdraw_dist > max_ground_view) cdraw_dist = max_ground_view;
     if (cncalc <   1) cncalc =   1;
     if (cncalc > 100) cncalc = 100;
     if (clatitude < -90) clatitude = -90;

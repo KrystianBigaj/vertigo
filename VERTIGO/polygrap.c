@@ -14,6 +14,7 @@
 #include "vertigo.h"
 #include "polygrap.h"
 #include "map.h"
+#include "config.h"
 #ifdef TIMESTAT
 #  include "timestat.h"
 #endif
@@ -309,28 +310,114 @@ static void shade_and_queue(poly_scrcoord *poly_result, float light)
 
 
 
-static void queue_visible_polygon(polygon_struct *flade, const cartvektor *coord3d, float near_dist, float light)
-/* Vertices are relative to the observer */
+float draw_distance(float original)
+/* With the landscape under them, things are visible five times as far as in the
+   original version, up to where the landscape ends. Never less than they were. */
 {
- poly_scrcoord poly_result;         /* Holds info on projected polygon */
- int j;
+ extern short ground_view;
+ float far=5*original;
 
- poly_result.nedges=project_polygon(coord3d,flade->nedges,near_dist,poly_result.scr_coords);
- if (poly_result.nedges==0) return;
+ if (far > ground_view*1000.0) far=ground_view*1000.0;
+ return(far > original ? far : original);
+}
 
- poly_result.color=flade->color;
 
- /* Average distance of polygon */
- poly_result.dist=0;
- for (j=0; j<flade->nedges; j++) poly_result.dist+=sqrt(VPRIK(coord3d[j],coord3d[j]));
- poly_result.dist/=flade->nedges;
 
- shade_and_queue(&poly_result,light);
+static float haze_at(float dist)
+/* The landscape fades away before it ends, so that nothing appears suddenly. For the
+   horizontal distance, as there is not much air above. */
+{
+#ifdef OPENGL_PORT
+ extern int   world;
+ extern short ground_view;
+ /* There is no haze on the Moon. That is only to hide where the landscape ends. */
+ const float  begin = world==MOON ? 0.8 : 0.5;
+ float        part;
+
+ if (groundtype==0) return(0);
+ part=(dist/(ground_view*1000.0)-begin)/(1-begin);
+ if (part <= 0) return(0);
+ if (part >= 1) return(1);
+ return(part*part*(3-2*part));
+#else
+ return(0); /* The colors of the palette have some haze: see find_ground_color() */
+#endif
+}
+
+
+
+static void queue_projected_polygon(const cartvektor *coord3d, int nedges, float near_dist, poly_scrcoord *poly, float light)
+{
+ poly->nedges=project_polygon(coord3d,nedges,near_dist,poly->scr_coords);
+ if (poly->nedges==0) return;
+ shade_and_queue(poly,light);
 
  /* Draw if queue is full */
  if (poly_queue_length==max_poly_queue_length) {
     sort_poly_queue();
     draw_poly_queue();
+ }
+}
+
+
+
+static int cut_at_horizon(const cartvektor *coord3d, int nedges, float side, cartvektor *part)
+/* The part of a polygon above (side=1) or below (side=-1) the horizon. Up to one more vertex. */
+{
+ int j, n=0;
+
+ for (j=0; j<nedges; j++) {
+     cartvektor a=coord3d[j];
+     cartvektor b=coord3d[(j+1) % nedges];
+
+     if (a.z*side >= 0) part[n++]=a;
+     if ((a.z*side >= 0) != (b.z*side >= 0)) part[n++]=vplus(a,svmult(a.z/(a.z-b.z),vminus(b,a)));
+ }
+ return(n);
+}
+
+
+
+static void queue_visible_polygon(polygon_struct *flade, const cartvektor *coord3d, float near_dist, float light, float max_haze)
+/* Vertices are relative to the observer */
+{
+ poly_scrcoord poly_result;         /* Holds info on projected polygon */
+ float sumx=0, sumy=0, sumz=0, haze=0;
+ int j, nabove=0, nedges=flade->nedges;
+
+ poly_result.color=flade->color;
+
+ /* Average distance of polygon */
+ poly_result.dist=0;
+ for (j=0; j<nedges; j++) {
+     poly_result.dist+=sqrt(VPRIK(coord3d[j],coord3d[j]));
+     sumx+=coord3d[j].x;
+     sumy+=coord3d[j].y;
+     sumz+=coord3d[j].z;
+     if (coord3d[j].z >= 0) nabove++;
+ }
+ poly_result.dist/=nedges;
+
+ if (max_haze > 0) haze=haze_at(sqrt(SQR(sumx)+SQR(sumy))/nedges);
+ if (haze > max_haze) haze=max_haze;
+ poly_result.haze=haze;
+
+ if (haze > 0 && nedges==3 && nabove > 0 && nabove < 3) {
+    /* It fades into what is behind it, and that is a different color above the horizon
+       than below. With one color for all, the mountains got a jagged edge there. */
+    cartvektor part[4];
+    int        n;
+
+    n=cut_at_horizon(coord3d,nedges,1,part);
+    poly_result.haze_color=SKY_BLUE;
+    queue_projected_polygon(part,n,near_dist,&poly_result,light);
+    n=cut_at_horizon(coord3d,nedges,-1,part);
+    poly_result.haze_color=horizon_color;
+    queue_projected_polygon(part,n,near_dist,&poly_result,light);
+ }
+ else {
+    poly_result.haze_color = sumz > 0 ? SKY_BLUE : horizon_color;
+    queue_projected_polygon(coord3d,nedges,near_dist,&poly_result,light);
  }
 }
 
@@ -354,7 +441,7 @@ void local_filled_poly_to_queue(polygon_struct *flade, int id, cartvektor pos, f
      coord3d[j]=vminus(rot_to_plane(vertex),pos);
  }
 
- queue_visible_polygon(flade,coord3d,0.02,light);
+ queue_visible_polygon(flade,coord3d,0.02,light,0);
 }
 
 
@@ -389,7 +476,8 @@ void filled_poly_to_queue(polygon_struct *flade, int id, cartvektor pos, float l
      coord3d[j]=vplus(pos,vertex);
  }
 
- queue_visible_polygon(flade,coord3d,0.1,light);
+ /* The runway and the ships stay visible as shadows, also beyond the landscape */
+ queue_visible_polygon(flade,coord3d,0.1,light, id==MAP ? 1.0 : 0.7);
 
  #ifdef TIMESTAT
    clock_stop(5);
@@ -574,6 +662,7 @@ void draw_map_triangle(cartvektor va, cartvektor vb, cartvektor vc, float light,
 
  poly_result.color=color;
  poly_result.dist=0; /* Not to be Z-sorted */
+ poly_result.haze=0;
 
  poly_result.scr_coords[0] = (va.x*xscl*MAP_SCALE)+xcenter;
  poly_result.scr_coords[1] = (va.y*yscl*MAP_SCALE)+ycenter;
@@ -773,7 +862,8 @@ void draw_rot_object(int id, cartvektor pos, ori_vector orient)
  view_to_obj=svmult(normfak,view_to_obj);
 
  /* Is object visible? */
- if ( (distance < object[id].max_draw_dist) &&
+ /* The blast deflectors are drawn after the landscape, and may be behind a hill */
+ if ( (distance < (id==NIMITZ_JBD ? object[id].max_draw_dist : draw_distance(object[id].max_draw_dist))) &&
       ( (VPRIK(view_to_obj,viewfront) > cos_diag) || (distance < object[id].always_draw_dist))) {
 
  int i,k;
@@ -1252,7 +1342,7 @@ void draw_airfield_lights()
 
  for (i=0; i<NAIRFIELDLIGHTS; i++){
      draw_rot_point(lightlist[i].pos,airfield_pos,airfield_orient,
-                    lightlist[i].color,lightlist[i].showdist,
+                    lightlist[i].color,draw_distance(lightlist[i].showdist),
                     lightlist[i].bright,0);
  }
 }

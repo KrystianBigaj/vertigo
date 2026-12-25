@@ -352,9 +352,18 @@ typedef struct {
       the deck of the carrier, are not convex, and each edge may then give two. */
    float scr_coords[maxnedges*2*2];
    float dist;
+   float haze;   /* 0 to 1: how much of its color is lost in the distance, */
+   short haze_color;                          /* and what it is replaced with */
    } poly_scrcoord;
 
-#define max_poly_queue_length 4000
+/* How far the landscape is drawn, in km. The map repeats itself every 64 km. */
+#define min_ground_view      4
+#define max_ground_view     50
+#define default_ground_view 40
+
+/* Two triangles for each square km. All of them have to fit, as they are only
+   sorted by distance within the queue. */
+#define max_poly_queue_length (2*(2*max_ground_view)*(2*max_ground_view))
 
 
 

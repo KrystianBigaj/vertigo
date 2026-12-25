@@ -82,6 +82,12 @@ Code of the game that is only for this version is inside #ifdef OPENGL_PORT.
 
 What was changed (December 2026)
 --------------------------------
+The landscape is drawn up to 40 km away, instead of 8. The airfield, the carrier,
+the targets and the lights can be seen up to five times as far as before, and
+everything fades away in the distance instead of ending at a line. The distance is
+in Program Setup / Graphics, from 4 to 50 km. A settings file of an earlier version
+is changed to five times its distance once.
+
 Changed for 64 bits, OpenGL and current compilers:
   vertigo.c, vertigo.h, keyinp.c, keyinp.h, config.c, mtable.c, mymath.h,
   carrier.c, cgui/cgmenus.c, fltmodel.c, instrum.c
@@ -125,6 +131,8 @@ Errors of the original corrected. The reasons are in comments in the code.
     something in between
   - The vertical speed needle did not fit the dials of the T-17 and the F-14
   - HUD: wrong numbers on the pitch ladder beyond the zenith
+  - Buildings, ships and lights could be seen through the hills in front of them
+  - The sea was as bright at night as on a sunny day
   - The Lunar Module repeated its callouts while the map was shown
 
 Not changed: abs(flap/100) in fltmodel.c is always 0. It is probably a mistake
