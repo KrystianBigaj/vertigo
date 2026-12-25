@@ -1712,6 +1712,17 @@ int main(int argc, char *argv[])
      calcnumber=ncalcperframe;
      play_wav(CRASH_WAV, 255, 180, 1000, false);
    }
+#ifdef OPENGL_PORT
+   if (crash==false) {
+     crash_cause=hits_obstacle();
+     if (crash_cause==BY_PLAYER && wings_fail()) crash_cause=OVERLOAD;
+     if (crash_cause!=BY_PLAYER) {
+        crash=true;
+        calcnumber=ncalcperframe;
+        play_wav(CRASH_WAV, 255, 180, 1000, false);
+     }
+   }
+#endif
 
   } // endfor calcnumber
   LSO_comms();

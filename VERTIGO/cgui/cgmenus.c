@@ -20,7 +20,7 @@
 extern bool  crash;
 extern planemodel modeltable[nmodels];
 extern short current_model;
-extern bool  detail_prop, detail_jet, wind_active, auto_coordination;
+extern bool  detail_prop, detail_jet, wind_active, auto_coordination, stress_limits;
 extern int   start_loc_selection;
 extern float time_of_day;
 extern short talk_volume, engine_volume, effect_volume;
@@ -73,7 +73,7 @@ static int cncalc;
 static int cshowcpit, cshowplane, csmpan;
 static int starsel, cbright;
 static float clatitude, cstartime;
-static int propcheck, jetcheck, windcheck, accheck;
+static int propcheck, jetcheck, windcheck, accheck, stresscheck;
 static int talk_vol, engine_vol, effect_vol;
 static bool  model_changed;
 static bool  StartUp;
@@ -828,6 +828,9 @@ static void close_flight_options(void *data) {
     wind_changed = true;
 	}
 	auto_coordination = !accheck;
+#ifdef OPENGL_PORT
+	stress_limits = stresscheck;
+#endif
 
   CloseWin(NULL);
 }
@@ -939,6 +942,11 @@ void flight_options_window(void *data) {
 	if (!auto_coordination) accheck=1;
 	else accheck=0;
 	AddCheck(DOWNLEFT, "Manual ~rudder control", &accheck);
+
+#ifdef OPENGL_PORT
+	stresscheck = stress_limits ? 1 : 0;
+	AddCheck(DOWNLEFT, "Wings can ~break off  ", &stresscheck);
+#endif
 
 	AddTag(DOWNLEFT,"Check all for max realism.");
 

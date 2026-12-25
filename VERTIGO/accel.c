@@ -982,6 +982,18 @@ void findaccel()
 #endif
        play_wav(CRASH_WAV, 255, 180, 1000, false);
     }
+#ifdef OPENGL_PORT
+    if (on_carrier && wheelalt < -2.5) {
+       /* It has not come from above, but through the side of the ship. The spring would
+          throw the aircraft high into the air. */
+       if (!crash) {
+          crash=true;
+          crash_cause=HIT_OBSTACLE;
+          play_wav(CRASH_WAV, 255, 180, 1000, false);
+       }
+       continue;
+    }
+#endif
     gndnorm=groundnorm(pln.x,pln.y);
 
     if (poly_plane_id[current_model]==F14 && DLC_active && sweep < 55) DLC_spoiler=55.0;

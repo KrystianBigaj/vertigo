@@ -36,6 +36,7 @@ as "vertigo.txt"
     Jet engines 
     Rocket engines 
     Flames, smoke and vapor 
+    Collisions and damage 
   Weapons 
   Targets 
   Selectable aircraft 
@@ -225,6 +226,7 @@ Realism:
         Realistic jet engine             Active / button in
         Wind                             Active / button in
         Manual rudder control            Active / button in
+        Wings can break off              Active / button in
 
 Keyboard commands
 	Please refer to the menu page, accessible by pressing [ESC].
@@ -682,6 +684,31 @@ Contrails: In the very cold air between about 9600 and 16000 meters (31000 to
 seconds of flight. The U-2 flies above that.
 
 
+Collisions and damage
+An aircraft breaks into pieces when it hits the sea, a building, the carrier, one of
+the targets, or the ground too hard. How many pieces, and how far they fly, depends
+on the speed. The fuel that is left explodes and burns, so there is hardly any fire
+with empty tanks.
+Then you see the wreck from outside. The arrow keys turn the view, and + and -
+change the distance. Any other key ends the program. On a touch screen, one finger
+turns the view, two change the distance, and a short touch ends it.
+
+In flight, a wing breaks off when it has to carry too much. With full tanks, that is
+at these loads:
+  F-14           13 G          U-2           4.5 G
+  F-104          11 G          X-15            6 G
+  Harrier        13 G          Corsair        11 G
+                               Supporter       9 G
+With less weight, they can take more G's, and when pushing the nose down, only 80% of
+that. A message warns you before it happens. Below about 600 knots you cannot get
+there with the F-14, but the U-2 is in danger from 240 knots on. "Wings can break
+off" in the Flight Options switches this off.
+
+After a failure, an engine smokes for a while.
+
+One can still taxi into the hangars, but not faster than 15 knots.
+
+
 
 Weapons
 
@@ -731,7 +758,7 @@ The targets are red and white diamonds that will withstand 10 direct
 hits before they burst. With a diameter of about 4 meters, they are
 quite difficult to hit.
 One target is placed on the ground. Beware that you can see it through
-a hill, but you can't fly through the hill.
+a hill, but you can't fly through the hill, nor through the targets.
 Four targets circle at random altitudes, speeds and g-loads.
 To lock on to the next target, press "SHIFT t".
 To get external and internal padlock views, press "/" and "*".
@@ -881,8 +908,8 @@ the main wheel is touching ground too.
 I recommend reading the section by Tony LeVier at the end of chapter 6 in
 Ben R. Rich and Leo Janos' "Skunk Works" about landing the U-2.
 No drop-off wheel struts at the wing tips during take-off, so be careful!
-The real aircraft is extremely fragile, so this this will be really 
-interesting to fly if I ever get to implement stress limits.
+The real aircraft is extremely fragile, and so is this one: see "Collisions and
+damage".
 The engine is very powerful. Implementing altitude dependent engine
 effectiveness would be interesting, as it only delivers 7% of the power 
 at sea-level when at 70000ft.
