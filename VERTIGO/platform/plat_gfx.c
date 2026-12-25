@@ -53,10 +53,36 @@ int makecol(int r, int g, int b)
   return COLOR_IS_RGB | (r & 255) | (g & 255) << 8 | (b & 255) << 16;
 }
 
+int makeacol(int r, int g, int b, int a)
+{
+  return makecol(r, g, b) | (int)((unsigned int)(127 - (a & 255) / 2) << 25);
+}
+
+int makelight(int r, int g, int b)
+{
+  return COLOR_IS_LIGHT | (r & 255) | (g & 255) << 8 | (b & 255) << 16;
+}
+
+/* The brightest of the three colors */
+static unsigned int peak(unsigned int color)
+{
+  unsigned int r = color & 255, g = color >> 8 & 255, b = color >> 16 & 255;
+  if (g > r) r = g;
+  return b > r ? b : r;
+}
+
+/* Multiplied by alpha, the color is what reaches the eye, and alpha is how much gets
+   lost of what is behind. So light needs no other way of blending, only less alpha.
+   With none at all, an orange flame would turn pink in front of the blue sky, and
+   yellow in front of a meadow. */
 unsigned int resolve_color(unsigned int color)
 {
-  if (color & COLOR_IS_RGB)
-    return (255 - (color >> 25) * 2) << 24 | (color & 0xFFFFFF);
+  if (color & COLOR_IS_RGB) {
+    unsigned int alpha = 255 - (color >> 25) * 255 / 127;
+    return alpha << 24 | (color & 255) * alpha / 255
+         | (color >> 8 & 255) * alpha / 255 << 8 | (color >> 16 & 255) * alpha / 255 << 16;
+  }
+  if (color & COLOR_IS_LIGHT) return peak(color) * 3 / 4 << 24 | (color & 0xFFFFFF);
   return current_palette[color & 255];
 }
 
@@ -82,7 +108,7 @@ void destroy_bitmap(BITMAP *bmp)
 
 void reset_bitmap(BITMAP *bmp)
 {
-  bmp->count = 0;
+  bmp->count = bmp->blend_from = bmp->blend_to = 0;
 }
 
 static Vertex *add_vertices(BITMAP *bmp, int n)
@@ -107,13 +133,25 @@ static Vertex *add_vertices(BITMAP *bmp, int n)
   return result;
 }
 
+static void add_shaded_triangle(BITMAP *bmp, const float *a, const float *b, const float *c,
+                                int color_a, int color_b, int color_c)
+{
+  Vertex *v = add_vertices(bmp, 3);
+  v[0].x = a[0]; v[0].y = a[1]; v[0].color = color_a;
+  v[1].x = b[0]; v[1].y = b[1]; v[1].color = color_b;
+  v[2].x = c[0]; v[2].y = c[1]; v[2].color = color_c;
+
+  if (SHOWS_BACKGROUND(color_a) || SHOWS_BACKGROUND(color_b) || SHOWS_BACKGROUND(color_c)) {
+    if (!bmp->blend_to) bmp->blend_from = bmp->count - 3;
+    bmp->blend_to = bmp->count;
+  }
+}
+
 static void add_triangle(BITMAP *bmp, float x1, float y1, float x2, float y2,
                          float x3, float y3, int color)
 {
-  Vertex *v = add_vertices(bmp, 3);
-  v[0].x = x1; v[0].y = y1; v[0].color = color;
-  v[1].x = x2; v[1].y = y2; v[1].color = color;
-  v[2].x = x3; v[2].y = y3; v[2].color = color;
+  const float a[2] = {x1, y1}, b[2] = {x2, y2}, c[2] = {x3, y3};
+  add_shaded_triangle(bmp, a, b, c, color, color, color);
 }
 
 static void add_box(BITMAP *bmp, float x1, float y1, float x2, float y2, int color)
@@ -170,6 +208,8 @@ void blit(BITMAP *src, BITMAP *dst, float sx, float sy, float dx, float dy, floa
     reset_bitmap(screen);
     if (src->count)
       memcpy(add_vertices(screen, src->count), src->vertices, src->count * sizeof(Vertex));
+    screen->blend_from = src->blend_from;
+    screen->blend_to   = src->blend_to;
     present_screen();
     return;
   }
@@ -187,10 +227,11 @@ void blit(BITMAP *src, BITMAP *dst, float sx, float sy, float dx, float dy, floa
       if (x < left || x > right || y < top || y > bottom) inside = 0;
     }
     if (inside) {
-      add_triangle(dst, poly[0][0][0], poly[0][0][1], poly[0][1][0], poly[0][1][1],
-                   poly[0][2][0], poly[0][2][1], v->color);
+      add_shaded_triangle(dst, poly[0][0], poly[0][1], poly[0][2],
+                          v[0].color, v[1].color, v[2].color);
       continue;
     }
+    /* One color is enough here, as only the instruments are copied this way */
     for (side = 0; side < 4 && n > 0; side++) {
       static const int   axis[4] = {0, 0, 1, 1};
       static const float sign[4] = {1, -1, 1, -1};
@@ -384,6 +425,14 @@ void polygon(BITMAP *bmp, int vertices, const float *points, int color)
     const float *c = points + 2 * index[i];
     add_triangle(bmp, a[0], a[1], b[0], b[1], c[0], c[1], color);
   }
+}
+
+void shaded_polygon(BITMAP *bmp, int vertices, const float *points, const int *colors)
+{
+  int i;
+  for (i = 2; i < vertices; i++)
+    add_shaded_triangle(bmp, points, points + 2 * i - 2, points + 2 * i,
+                        colors[0], colors[i - 1], colors[i]);
 }
 
 /* ---------- Text ---------- */

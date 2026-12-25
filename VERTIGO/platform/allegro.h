@@ -71,6 +71,11 @@ void set_palette(const PALETTE pal);
 
 /* A palette index (0-255) or the result of makecol() is a valid color */
 int  makecol(int r, int g, int b);
+int  makeacol(int r, int g, int b, int a);                   /* a: 0 is invisible, 255 opaque */
+
+/* Port specific: the light of a flame. It is added to what is behind it, so black is
+   invisible, but bright light also hides a part of that. */
+int  makelight(int r, int g, int b);
 
 /* How far the window shows past the edge of the 4:3 screen, in screen pixels.
    The outside view is drawn there too, so it fills a widescreen window. */
@@ -92,6 +97,11 @@ void circle(BITMAP *bmp, float x, float y, float radius, int color);
 void circlefill(BITMAP *bmp, float x, float y, float radius, int color);
 void arc(BITMAP *bmp, float x, float y, fixed ang1, fixed ang2, float radius, int color);
 void polygon(BITMAP *bmp, int vertices, const float *points, int color);
+
+/* Port specific: a color for each corner, blending into each other. It is divided into
+   triangles that all have the first corner, so that may be in the middle of the others.
+   Not with palette indices. */
+void shaded_polygon(BITMAP *bmp, int vertices, const float *points, const int *colors);
 
 int  text_mode(int mode);
 int  text_length(const FONT *f, const char *str);

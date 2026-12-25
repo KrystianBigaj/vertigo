@@ -863,7 +863,6 @@ void touch_draw(Layer *layer, int flying)
   layer->offset_x   = 0;
   layer->offset_y   = 0;
   layer->brightness = 1;
-  layer->blend      = 1;
 }
 
 /* ---------- Settings ---------- */

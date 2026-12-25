@@ -35,8 +35,8 @@ typedef float         GLfloat;
 
 #define GL_FALSE                 0
 #define GL_TRUE                  1
+#define GL_ONE                   1
 #define GL_TRIANGLES             0x0004
-#define GL_SRC_ALPHA             0x0302
 #define GL_ONE_MINUS_SRC_ALPHA   0x0303
 #define GL_CULL_FACE             0x0B44
 #define GL_DEPTH_TEST            0x0B71
@@ -136,7 +136,7 @@ static const char vertex_source[] =
   "layout(location = 0) in vec2 position;\n"
   "layout(location = 1) in vec4 color;\n"
   "uniform vec2 scale;\n"
-  "flat out vec4 vertex_color;\n"
+  "out vec4 vertex_color;\n"
   "void main() {\n"
   "  vertex_color = color;\n"
   "  gl_Position = vec4(position.x * scale.x - 1.0, 1.0 - position.y * scale.y, 0.0, 1.0);\n"
@@ -144,7 +144,7 @@ static const char vertex_source[] =
 
 static const char fragment_source[] =
   SHADER_VERSION
-  "flat in vec4 vertex_color;\n"
+  "in vec4 vertex_color;\n"
   "out vec4 fragment_color;\n"
   "void main() {\n"
   "  fragment_color = vertex_color;\n"
@@ -212,7 +212,7 @@ int gl_init(void)
   }
   glDisable(GL_DEPTH_TEST);
   glDisable(GL_CULL_FACE);
-  glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+  glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);         /* See resolve_color() */
 
   buffer_w = buffer_h = 0;
   ready    = 1;
@@ -280,7 +280,23 @@ static unsigned int dim(unsigned int color, float brightness)
   unsigned int r = (unsigned int)((color       & 255) * brightness);
   unsigned int g = (unsigned int)((color >>  8 & 255) * brightness);
   unsigned int b = (unsigned int)((color >> 16 & 255) * brightness);
-  return 0xFF000000u | r | g << 8 | b << 16;
+  return (color & 0xFF000000u) | r | g << 8 | b << 16;
+}
+
+/* Blending is on only where it is needed. The landscape is drawn from far to near, with
+   a lot of it hidden in the end, and the graphics processors of phones skip what is
+   hidden, but only if it cannot be seen through what is in front of it. */
+static void draw_bitmap(const BITMAP *bmp, int first)
+{
+  if (bmp->blend_from > 0)
+    glDrawArrays(GL_TRIANGLES, first, bmp->blend_from);
+  if (bmp->blend_to > bmp->blend_from) {
+    glEnable(GL_BLEND);
+    glDrawArrays(GL_TRIANGLES, first + bmp->blend_from, bmp->blend_to - bmp->blend_from);
+    glDisable(GL_BLEND);
+  }
+  if (bmp->count > bmp->blend_to)
+    glDrawArrays(GL_TRIANGLES, first + bmp->blend_to, bmp->count - bmp->blend_to);
 }
 
 void gl_present(const Layer *layers, int nlayers, int width, int height)
@@ -336,11 +352,8 @@ void gl_present(const Layer *layers, int nlayers, int width, int height)
     glBindVertexArray(vertex_array);
     glBindBuffer(GL_ARRAY_BUFFER, vertex_buffer);
     glBufferData(GL_ARRAY_BUFFER, total * sizeof(GpuVertex), staging, GL_STREAM_DRAW);
-    for (i = first = 0; i < nlayers; first += layers[i++].bmp->count) {
-      if (layers[i].blend) glEnable(GL_BLEND);
-      else                 glDisable(GL_BLEND);
-      if (layers[i].bmp->count) glDrawArrays(GL_TRIANGLES, first, layers[i].bmp->count);
-    }
+    for (i = first = 0; i < nlayers; first += layers[i++].bmp->count)
+      draw_bitmap(layers[i].bmp, first);
   }
 
   if (!MULTISAMPLED_WINDOW) {

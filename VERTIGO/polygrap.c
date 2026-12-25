@@ -239,7 +239,7 @@ static int project_polygon(const cartvektor *coord3d, int nedges, float near_dis
 /* The part closer than near_dist, or behind the observer, is cut away. */
 /* Returns the number of vertices, 0 if nothing is visible */
 {
- cartvektor flt[maxnedges];
+ cartvektor flt[maxnedges+2]; /* The ends of the exhaust pipes have two more */
  int   j, npts = 0;
  int   nleft = 0, nright = 0, nabove = 0, nbelow = 0;
  float xpixpermeter=xpixels/scrnwidth;
@@ -287,6 +287,16 @@ static int project_polygon(const cartvektor *coord3d, int nedges, float near_dis
 
 
 
+static void draw_queue_if_full()
+{
+ if (poly_queue_length==max_poly_queue_length) {
+    sort_poly_queue();
+    draw_poly_queue();
+ }
+}
+
+
+
 static void shade_and_queue(poly_scrcoord *poly_result, float light)
 {
  /* Determine shading of polygon */
@@ -323,7 +333,7 @@ float draw_distance(float original)
 
 
 
-static float haze_at(float dist)
+float haze_at(float dist)
 /* The landscape fades away before it ends, so that nothing appears suddenly. For the
    horizontal distance, as there is not much air above. */
 {
@@ -351,12 +361,7 @@ static void queue_projected_polygon(const cartvektor *coord3d, int nedges, float
  poly->nedges=project_polygon(coord3d,nedges,near_dist,poly->scr_coords);
  if (poly->nedges==0) return;
  shade_and_queue(poly,light);
-
- /* Draw if queue is full */
- if (poly_queue_length==max_poly_queue_length) {
-    sort_poly_queue();
-    draw_poly_queue();
- }
+ draw_queue_if_full();
 }
 
 
@@ -386,6 +391,7 @@ static void queue_visible_polygon(polygon_struct *flade, const cartvektor *coord
  int j, nabove=0, nedges=flade->nedges;
 
  poly_result.color=flade->color;
+ poly_result.corner_color=NULL;
 
  /* Average distance of polygon */
  poly_result.dist=0;
@@ -483,6 +489,53 @@ void filled_poly_to_queue(polygon_struct *flade, int id, cartvektor pos, float l
    clock_stop(5);
  #endif
 }
+
+
+
+#ifdef OPENGL_PORT
+void solid_polygon_to_queue(const cartvektor *corner, int nedges, short color)
+/* For parts of an aircraft that are not in its 3D model. Seen from one side only.
+   Corners are relative to the observer. */
+{
+ extern cartvektor sun;
+ polygon_struct    poly;
+ cartvektor        normvector=vkryds(vminus(corner[1],corner[0]),vminus(corner[2],corner[1]));
+ float             length=sqrt(VPRIK(normvector,normvector));
+
+ if (length==0 || VPRIK(normvector,corner[0]) >= 0) return;
+ poly.nedges=nedges;
+ poly.color =color;
+ queue_visible_polygon(&poly,corner,0.02,VPRIK(normvector,sun)/length,0);
+}
+
+
+
+void shaded_polygon_to_queue(const cartvektor *corner, const int *corner_color, int nedges)
+/* Seen from both sides, with a color for each corner. These are not copied, so they
+   have to stay as they are until the queue is drawn. Cutting it close to the eye
+   would need new colors too, so it is left out there. */
+{
+ const float   near_dist=0.1;
+ poly_scrcoord poly_result;
+ int           j;
+
+ poly_result.dist=0;
+ for (j=0; j<nedges; j++) {
+     if (VPRIK(corner[j],viewfront) < near_dist) return;
+     poly_result.dist+=sqrt(VPRIK(corner[j],corner[j]));
+ }
+ poly_result.dist/=nedges;
+ poly_result.nedges=project_polygon(corner,nedges,near_dist,poly_result.scr_coords);
+ if (poly_result.nedges==0) return;
+
+ poly_result.color=0;
+ poly_result.fill =0;
+ poly_result.haze =0;
+ poly_result.corner_color=corner_color;
+ poly_queue[poly_queue_length++]=poly_result;
+ draw_queue_if_full();
+}
+#endif
 
 
 
@@ -663,6 +716,7 @@ void draw_map_triangle(cartvektor va, cartvektor vb, cartvektor vc, float light,
  poly_result.color=color;
  poly_result.dist=0; /* Not to be Z-sorted */
  poly_result.haze=0;
+ poly_result.corner_color=NULL;
 
  poly_result.scr_coords[0] = (va.x*xscl*MAP_SCALE)+xcenter;
  poly_result.scr_coords[1] = (va.y*yscl*MAP_SCALE)+ycenter;

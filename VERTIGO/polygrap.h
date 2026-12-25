@@ -13,10 +13,13 @@ typedef struct {
 	} light;
 
 float draw_distance(float original);
+float haze_at(float dist);
 void setup_sweep_buffer();
 void update_sweep_graphics();
 void local_filled_poly_to_queue(polygon_struct *flade, int id, cartvektor pos, float light, ori_vector orient);
 void filled_poly_to_queue(polygon_struct *flade, int id, cartvektor pos, float light, ori_vector orient);
+void solid_polygon_to_queue(const cartvektor *corner, int nedges, short color);
+void shaded_polygon_to_queue(const cartvektor *corner, const int *corner_color, int nedges);
 void map_to_poly_queue(cartvektor va, cartvektor vb, cartvektor vc, float light, int color);
 void update_lightvector();
 void sun_to_poly_queue();

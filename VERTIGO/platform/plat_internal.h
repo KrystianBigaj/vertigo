@@ -23,10 +23,16 @@
 /* ---------- plat_gfx.c ---------- */
 
 /* Colors below 256 are palette indices, resolved when the frame is shown */
-#define COLOR_IS_RGB 0x01000000
+#define COLOR_IS_RGB   0x01000000
 
 /* The bits above hold the transparency, so that 0 is opaque: what makecol() gives */
 #define SEE_THROUGH(color, percent) ((int)((color) | (unsigned int)((percent) * 127 / 100) << 25))
+
+/* Without COLOR_IS_RGB: what makelight() gives */
+#define COLOR_IS_LIGHT 0x02000000
+
+/* Both need blending */
+#define SHOWS_BACKGROUND(color) ((unsigned int)(color) >> 25 != 0)
 
 typedef struct Vertex {
   float        x, y;
@@ -38,10 +44,11 @@ struct BITMAP {
   int     is_page;                   /* Screen sized: backgrounds fill the margins too */
   Vertex *vertices;                  /* Three per triangle */
   int     count, capacity;
+  int     blend_from, blend_to;      /* All vertices that show the background are between these */
 };
 
 void         reset_bitmap(BITMAP *bmp);
-unsigned int resolve_color(unsigned int color);     /* To 0xAABBGGRR */
+unsigned int resolve_color(unsigned int color);     /* To 0xAABBGGRR, multiplied by alpha */
 void         free_gfx(void);
 
 /* ---------- plat_gl.c ---------- */
@@ -50,7 +57,6 @@ typedef struct Layer {
   const BITMAP *bmp;
   float         scale, offset_x, offset_y;          /* To window pixels */
   float         brightness;
-  int           blend;                              /* It has transparent colors */
 } Layer;
 
 int  gl_init(void);                                 /* The context has to be current. Again if it was lost. */

@@ -354,6 +354,7 @@ typedef struct {
    float dist;
    float haze;   /* 0 to 1: how much of its color is lost in the distance, */
    short haze_color;                          /* and what it is replaced with */
+   const int *corner_color;    /* One color for each corner, from makecol() and the like, or NULL */
    } poly_scrcoord;
 
 /* How far the landscape is drawn, in km. The map repeats itself every 64 km. */

@@ -1019,7 +1019,9 @@ static void draw_polygons(const poly_scrcoord *queue, int n)
   }
 
 #ifdef OPENGL_PORT
-  if (queue[i].haze > 0)
+  if (queue[i].corner_color)
+    shaded_polygon(active_page, queue[i].nedges,queue[i].scr_coords, queue[i].corner_color);
+  else if (queue[i].haze > 0)
     polygon(active_page, queue[i].nedges,queue[i].scr_coords, hazy_color(tmpcol,queue[i].haze,queue[i].haze_color));
   else
 #endif
