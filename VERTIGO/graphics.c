@@ -1387,6 +1387,8 @@ void draw_sun()
 
 void outside()
 {
+ bool show_plane=show_plane_inside || !(viewpoint == 8 || viewpoint < 4 || viewpoint == 10);
+
  update_view_margins();
 
  /* slet skaerm */
@@ -1420,7 +1422,7 @@ void outside()
  draw_propellers();
  if (poly_plane_id[current_model]==F14) update_sweep_graphics();
 
- if (!(!show_plane_inside && (viewpoint == 8 || viewpoint < 4 || viewpoint == 10)))
+ if (show_plane)
     draw_poly_plane(poly_plane_id[current_model]);
 	if (poly_plane_id[current_model] == LM) {
 		cartvektor orgpos, nypos;
@@ -1437,6 +1439,9 @@ void outside()
 		z=orgpos.z;
 	}
  if (world==EARTH) draw_JBD(); /* Part of the carrier */
+#ifdef OPENGL_PORT
+ draw_effects(show_plane);
+#endif
 
  draw_bullets();
 

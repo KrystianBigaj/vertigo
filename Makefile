@@ -20,7 +20,7 @@ ifeq ($(SDL_LIBS),)
 endif
 
 # vertigo.c, accel.c and mtable.c include some of the other .c files
-GAME = accel aoa360 astro blt_inst carrier cgui/cgmenus config gen_wing keyinp \
+GAME = accel aoa360 astro blt_inst carrier cgui/cgmenus config effects gen_wing keyinp \
        map message mtable mymath polygrap sound vertigo
 PLATFORM = plat_gfx plat_gl plat_gui plat_joystick plat_main plat_sdl plat_sound
 

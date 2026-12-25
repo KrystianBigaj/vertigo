@@ -124,6 +124,22 @@ extern float aircraft_mach_number, tas;
 extern float front_superdrag, left_superdrag, top_superdrag;
 extern float superdragfak;
 
+/* Of both halves of the aircraft, in Newton. For the streaks behind the wing tips. */
+float port_lift=0, stb_lift=0;
+
+static void add_lift(float lift, float position)
+/* Positions in the flight model are positive to starboard */
+{
+ if (position > 0) stb_lift+=lift;
+ else if (position < 0) port_lift+=lift;
+ else {
+    stb_lift +=lift/2;
+    port_lift+=lift/2;
+ }
+}
+
+
+
 void findaccel()
 {
  static float mx;
@@ -367,6 +383,7 @@ void findaccel()
  waccfront=0;
  waccleft=0;
  wacctop=0;
+ port_lift=stb_lift=0;
 
  vfront=VPRIK(v_air,front);
  vleft=VPRIK(v_air,left);
@@ -499,6 +516,7 @@ void findaccel()
   /* Project forces onto x,y,z */
   f_res = svmult( norm_lift, wingsection[i].normal );
   f_res = vplus( f_res, svmult( lead_lift, wingsection[i].leadingedge));
+  add_lift(f_res.z,wingsection[i].aerocenter.y);
 
   accfront += f_res.x/totmass; /* Sign OK */
   accleft  -= f_res.y/totmass; /* Sign OK */
@@ -667,6 +685,7 @@ void findaccel()
 
 
   lift=0.5*density*SQR(vfront+locvfront)*element[i].top.area*cltop;
+  add_lift(lift,element[i].left.liftcenter);
 
   /* Liftvektor er vinkelret paa stroemningsretningen */
   /* Som 0.17 */

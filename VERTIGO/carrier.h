@@ -34,4 +34,6 @@ void update_JBD();
 
 void draw_JBD();
 
+float room_before_JBD(cartvektor pos);
+
 #define NCARRIERLIGHTS 67

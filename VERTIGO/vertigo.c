@@ -66,6 +66,9 @@
 #include "astro.h"
 #include "gen_wing.h"
 #include "accel.h"
+#ifdef OPENGL_PORT
+#  include "effects.h"
+#endif
 
 #include <allegro.h>
 #include "sound.h"
@@ -1543,6 +1546,9 @@ int main(int argc, char *argv[])
   /* seems to take on strange values on first iteration */
 #ifdef TIMESTAT
   clock_start(0);
+#endif
+#ifdef OPENGL_PORT
+  update_effects();
 #endif
   visual();
   /* plotaero(); */

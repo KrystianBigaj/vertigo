@@ -691,6 +691,30 @@ void draw_JBD()
 
 
 
+float room_before_JBD(cartvektor pos)
+/* How far the flame of an engine can go, before it hits the raised blast deflector of
+   the catapult that is in use */
+{
+ extern object3D object[maxnobjects];
+ const float no_limit=1000;
+ cartvektor  *hinge, *edge;
+ float       height, room;
+ int         i=on_catapult-1;
+
+ if (i < 0 || JBD_pos[i] < 0.1) return(no_limit);
+ hinge=object[NIMITZ_JBD].vertex+4*i;
+ edge =hinge+3;
+
+ pos=vminus(pos,carrier_pos);
+ height=VPRIK(pos,carr_orient.top)-hinge->z;
+ if (height < 0 || height > edge->z-hinge->z) return(no_limit);
+ /* It leans away from the aircraft */
+ room=VPRIK(pos,carr_orient.front)-hinge->x+(hinge->x-edge->x)*height/(edge->z-hinge->z);
+ return(room > 0 ? room : no_limit);
+}
+
+
+
 cartvektor get_trap_pos(int wire_no, int side)
 {
  cartvektor trap_pos,global_pos;

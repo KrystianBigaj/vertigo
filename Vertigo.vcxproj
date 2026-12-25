@@ -66,6 +66,7 @@
     <ClCompile Include="VERTIGO\carrier.c" />
     <ClCompile Include="VERTIGO\cgui\cgmenus.c" />
     <ClCompile Include="VERTIGO\config.c" />
+    <ClCompile Include="VERTIGO\effects.c" />
     <ClCompile Include="VERTIGO\gen_wing.c" />
     <ClCompile Include="VERTIGO\keyinp.c" />
     <ClCompile Include="VERTIGO\map.c" />

@@ -120,6 +120,11 @@ what is only for phones and tablets inside #ifdef TOUCH_CONTROLS.
 
 What was changed (December 2026)
 --------------------------------
+The engines have flames, smoke and contrails, the exhaust nozzles of the F-14 and the
+F-104 open and close, those of the Harrier turn, and there are white streaks behind the
+wing tips when pulling many G's. All of that is in effects.c, which only watches the
+flight: a flight is the same with and without it. The manual describes when to see what.
+
 The landscape is drawn up to 40 km away, instead of 8. The airfield, the carrier,
 the targets and the lights can be seen up to five times as far as before, and
 everything fades away in the distance instead of ending at a line. The distance is
@@ -129,6 +134,7 @@ is changed to five times its distance once.
 Changed for 64 bits, OpenGL and current compilers:
   vertigo.c, vertigo.h, keyinp.c, keyinp.h, config.c, mtable.c, mymath.h,
   carrier.c, cgui/cgmenus.c, fltmodel.c, instrum.c
+  accel.c, carrier.c: tell effects.c the lift, and where the blast deflector is
   graphics.c, polygrap.c, polygrap.h: polygons are cut only by the plane in
   front of the eye, in floating point, and the rest is left to OpenGL. The
   outside view fills the whole window, also when it is wider than 4:3.

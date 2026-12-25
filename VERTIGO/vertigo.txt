@@ -35,6 +35,7 @@ as "vertigo.txt"
     Propeller engines 
     Jet engines 
     Rocket engines 
+    Flames, smoke and vapor 
   Weapons 
   Targets 
   Selectable aircraft 
@@ -650,6 +651,35 @@ Thrust is proportional to the amount of fuel and oxidizer pumped into the
 combustion chamber, regulated by the throttle.
 The engines modeled for the X-15 and Lunar Module both have a considerable
 thrust even at idle throttle. To toggle fuel flow and ignition, press "e".
+
+Flames, smoke and vapor
+What leaves the engines and the wings can be seen from outside, and partly when
+looking back from the cockpit. It does not change the flight, but it shows what
+the aircraft is doing:
+
+Afterburner: The flame gets longer and brighter with each burner stage. At
+night it is seen from far away. The blast deflector of the carrier stops it.
+
+Exhaust nozzles: Those of the F-14 and the F-104 change their width. They are
+narrow at full power without afterburner, and open again with each burner stage.
+At idle, that of the F-104 is open. Those of the F-14 are open at idle on the
+ground only, which makes taxiing easier. The nozzles of the Harrier have a fixed
+width, but turn as you direct the thrust.
+
+Smoke: Jet engines smoke at high power without afterburner, that of the F-104
+most of all.
+
+White streaks behind the wing tips: The air turns behind the tips, where the lift
+of the wing ends, and the pressure in the middle of that vortex is low. With a lot
+of lift it is so low that the water in the air condenses. So they are a sign of
+many G's, mostly at moderate speeds: from about 2.5 G in the F-14, less in the
+F-104 with its small wings. Flying straight ahead there are none, however fast you
+go, except for thin ones behind small wings when flying slowly.
+High up there is too little water in the air.
+
+Contrails: In the very cold air between about 9600 and 16000 meters (31000 to
+52000 feet) the water in the exhaust freezes and leaves a white trail of up to 45
+seconds of flight. The U-2 flies above that.
 
 
 
