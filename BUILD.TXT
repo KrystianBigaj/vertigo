@@ -132,6 +132,9 @@ One can now collide with the hangars, the tower, the side of the ship and the ta
 the wings break when they have to carry too much. Apart from that, a flight is the same as
 before.
 
+SHIFT r fills the tanks, also in the air, and so does "Refill now" in the Flight Options.
+Engines that have stopped without fuel start again then.
+
 The engines have flames, smoke and contrails, the exhaust nozzles of the F-14 and the
 F-104 open and close, those of the Harrier turn, and there are white streaks behind the
 wing tips when pulling many G's. All of that is in effects.c, which only watches the
@@ -170,10 +173,10 @@ Errors of the original corrected. The reasons are in comments in the code.
     cushion of air below it threw it up again when it came down hard
   - Carrier: the last 4.6 meters of the deck had no floor, and the deck did not
     move sideways when the ship rolled
+  - The realistic jet engines could not be started on the tarmac, where they are off
   - Wheels skidded differently to the left and to the right. The outrigger wheels
     of the Harrier were not alike.
   - An aircraft parked on the carrier slid away, by up to 36 meters in 2 minutes,
-  - The realistic jet engines could not be started on the tarmac, where they are off
     as small steps of the ship and the aircraft were rounded differently
   - The F-14 rolled slowly to one side with the stick centered
   - The LSO never said "You're lined up right", and his impression of the angle

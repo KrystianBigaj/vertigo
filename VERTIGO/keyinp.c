@@ -677,6 +677,8 @@ void keyinput() // Keyboard input. Only to be called if buffer is not empty
 	case KEY_R :
     if (!(key_shifts & (KB_SHIFT_FLAG | KB_ALT_FLAG | KB_CTRL_FLAG)))
       rcs_control = !rcs_control;
+    if (key_shifts & KB_SHIFT_FLAG)
+      refill_tanks();
     break;
 
 	case KEY_G :

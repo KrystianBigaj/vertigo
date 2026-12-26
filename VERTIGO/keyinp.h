@@ -106,6 +106,7 @@ extern STICK s[1];
 
 void setup_cockpit_panning();
 void toggle_auto_throttle();
+void refill_tanks();
 bool on_wheels();
 void open_log();
 void close_log();

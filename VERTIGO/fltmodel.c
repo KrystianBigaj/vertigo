@@ -1668,10 +1668,51 @@ float get_aircraft_fuel_weight()
 
 
 
+void refill_tanks()
+/* As much as the Flight Options say. That can be done anywhere, also in the air. */
+{
+ static float last_told = -10;
+ char  text[MESSAGE_NAMELEN];
+ float seconds = elapsed_time*3600;
+
+ /* Who has taken off without any fuel wants some now */
+ if (start_fuel_fraction < 0.01) start_fuel_fraction = 1;
+ fill_fuel_tanks();
+
+ /* The key repeats while it is held */
+ if (fabs(seconds-last_told) < 1) return;
+ last_told = seconds;
+ sprintf(text, "Tanks filled to %d percent: %d kg", (int) (100*start_fuel_fraction+0.5),
+         (int) (get_aircraft_fuel_weight()+0.5));
+ set_message(text,4,YELLOW);
+}
+
+
+
+static void start_engines_again()
+/* The tanks were empty, and now they are not. A jet can only be started while it turns, so
+   there would be no way to do that on the ground or in slow flight. The piston engines do it
+   by themselves. */
+{
+ int i;
+
+ if (detail_jet) {
+    for (i=0; i<njetengines; i++) {
+        jengine[i].ignition = true;
+        jengine[i].throttle = throttle;
+        if (jengine[i].rpm < jengine[i].idle_rpm) jengine[i].rpm = jengine[i].idle_rpm;
+    }
+ }
+ for (i=0; i<nrocketengines; i++) rengine[i].ignition = true;
+}
+
+
+
 bool consume_fuel(float fuel_flow)
 {
  /* Input unit: liters/sec */
  /* Assumes same content in pairs of tanks */
+ static bool out_of_fuel = FALSE;
  bool fuel_available = FALSE;
  float to_subtract = fuel_flow * dt / 2;
  int i;
@@ -1688,6 +1729,15 @@ bool consume_fuel(float fuel_flow)
    fuel_available = TRUE;
   }
  }
+
+ if (fuel_available && out_of_fuel) start_engines_again();
+ if (!fuel_available && !out_of_fuel)
+#ifdef TOUCH_CONTROLS
+    set_message("Out of fuel. MORE, REFUEL fills the tanks.",8,LIGHTRED);
+#else
+    set_message("Out of fuel. SHIFT r fills the tanks.",8,LIGHTRED);
+#endif
+ out_of_fuel = !fuel_available;
 
  return fuel_available;
 }

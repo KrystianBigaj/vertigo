@@ -22,7 +22,8 @@ VIEW        Cockpit, trail, around the aircraft, tower or carrier.
 
 HUD         Navigation, landing (ILS), and the gun sights.
 
-MORE        Everything else. Touch beside it to close it.
+MORE        Everything else, such as REFUEL, which fills the tanks also in
+            the air. Touch beside it to close it.
 
 MENU        Also the back button. "New flight" chooses another
             aircraft and place.

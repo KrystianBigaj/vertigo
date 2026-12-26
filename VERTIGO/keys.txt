@@ -64,6 +64,7 @@ Button #1               Fire cannon
 F			Initiate engine failure
 
 e                       Toggle ignition of rocket engines, restart jet engines
+SHIFT r                 Fill the fuel tanks, also in the air
 
 w / b / button #2       Toggle Wheel brakes / air brake / both
 SHIFT b                 Extend airbrake

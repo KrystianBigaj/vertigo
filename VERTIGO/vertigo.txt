@@ -36,6 +36,7 @@ as "vertigo.txt"
     Propeller engines 
     Jet engines 
     Rocket engines 
+    Running out of fuel 
     Flames, smoke and vapor 
     Collisions and damage 
   Weapons 
@@ -688,6 +689,15 @@ Thrust is proportional to the amount of fuel and oxidizer pumped into the
 combustion chamber, regulated by the throttle.
 The engines modeled for the X-15 and Lunar Module both have a considerable
 thrust even at idle throttle. To toggle fuel flow and ignition, press "e".
+
+Running out of fuel
+With the realistic engines, the tanks are empty sooner or later, and all engines
+stop. [SHIFT r] fills the tanks again, anywhere and at once, up to the amount that is
+chosen in the Flight Options. During a flight, "Refill now" does the same there. On a
+touch screen, it is REFUEL in the panel of the MORE button.
+Engines that have stopped without fuel start again by themselves then.
+Full tanks make the aircraft heavier, the F-14 by more than 7 tonnes. That needs more
+speed for an approach, and the wings break at fewer G's.
 
 Flames, smoke and vapor
 What leaves the engines and the wings can be seen from outside, and partly when

@@ -127,6 +127,8 @@ Tested on Windows 11, on Ubuntu in WSL, and on a virtual phone with Android 16.
 | `F5` – `F8` | Flaps |
 | `Z` `X` `C` | Rudder: left, center, right |
 | `G` `H` `B` `W` | Landing gear, arrestor hook, air brake, wheel brakes |
+| `E` | Starts the jet engines, switches the rocket engines on and off |
+| `Shift`+`R` | Fills the fuel tanks, also in the air |
 | `Home` `Insert` `End` | Views from the tower or the carrier, around the aircraft, from behind |
 | `P` `Esc` | Pause, main menu |
 | `Alt`+`Enter` | Full screen |

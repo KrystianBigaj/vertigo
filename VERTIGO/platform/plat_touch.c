@@ -231,6 +231,7 @@ static const PanelRow panel_rows[] = {
     {"HIGH",    "RPM",      KEY_F4, CTRL}}},
   {"SPECIAL", NULL, {
     {"ENGINE",  "START",    KEY_E, .shown = has_engine},
+    {"REFUEL",  NULL,       KEY_R, SHIFT},
     {"ENGINE",  "FAILURE",  KEY_F, SHIFT, .shown = is_plane},
     {"ENGIN.",  "MODE",     KEY_E, SHIFT, .lit = engineering_lit},
     {"RECORD",  "TO FILE",  KEY_L, SHIFT, .lit = logging_lit},

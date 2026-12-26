@@ -850,6 +850,14 @@ void create_status_string(void *data, char *s) {
   sprintf(s, "Current total weight  %d kg", (int) (get_aircraft_empty_weight() + get_aircraft_fuel_weight()));
 }
 
+/* The edit box only fills the tanks when its number changes */
+static void refill_now(void *data) {
+	t_stdata *st_data = data;
+
+	fill_fuel_tanks();
+	Refresh(st_data->id);
+}
+
 void catch_edit_fuel(void *data) {
 	t_stdata *st_data = data;
    int scan, ascii, offset;
@@ -895,6 +903,7 @@ void flight_options_window(void *data) {
 
 	id3 = AddEditBox(DOWNLEFT, 40, "~Fill tanks to %:", FINT, 0, &cfuel);
 	AddHandler(id3, catch_edit_fuel, &st_data);
+	if (!StartUp) AddButton(RIGHT, "Refill ~now", refill_now, &st_data);
 	
 	sprintf(text,"Aircraft empty weight %d kg", (int) get_aircraft_empty_weight());
 	AddTextBox(DOWNLEFT, text, 250, 0, TB_FRAMERAISE |  TB_PREFORMAT | TB_LINEFEED_);
