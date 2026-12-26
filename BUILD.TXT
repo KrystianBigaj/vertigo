@@ -164,7 +164,8 @@ Errors of the original corrected. The reasons are in comments in the code.
 
  Flying
   - Auto-throttle (F-14): went to idle or full power when switched on
-  - Harrier: lost 15 percent of its thrust also when flying straight ahead
+  - Harrier: lost 15 percent of its thrust also when flying straight ahead, and the
+    cushion of air below it threw it up again when it came down hard
   - Carrier: the last 4.6 meters of the deck had no floor, and the deck did not
     move sideways when the ship rolled
   - Wheels skidded differently to the left and to the right. The outrigger wheels
