@@ -1,5 +1,7 @@
 void init_carrier(int xpos, int ypos);
 
+void move_carrier(int xpos, int ypos);
+
 void update_carrier();
 
 float carrier_deck_alt(float x, float y);

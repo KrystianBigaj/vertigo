@@ -964,6 +964,7 @@ printf("%s missing, so we start configuring.\n", cnf_file);
  if (groundtype > 0) {
     cartvektor c_pos=get_carrier_pos();
     float prev_alt, prev_groundalt;
+    int   attempts=0;
 
     prev_groundalt=groundalt(x,y);
     if (prev_groundalt < 0) prev_groundalt=0;
@@ -972,6 +973,18 @@ printf("%s missing, so we start configuring.\n", cnf_file);
     while ( (HUDmode==ILS && groundalt(x,y) > 0) || groundalt(c_pos.x,c_pos.y) > -1000 ) {
      /* HUDmode==ILS means we are on final to carrier */
      init_map();
+     /* Close to the airfield, there is never any deep sea. If the ship, or the aircraft that
+        is about to land on it, was there, this went on forever: about once in a thousand
+        starts. So both get another place then. */
+     if (++attempts % 100 == 0) {
+        cartvektor lowest=find_lowest_point();
+
+        move_carrier(lowest.x,lowest.y);
+        if (start_loc_selection >= CARR_DECK && start_loc_selection <= CARR_CAT) {
+           x+=get_carrier_pos().x-c_pos.x;
+           y+=get_carrier_pos().y-c_pos.y;
+        }
+     }
      c_pos=get_carrier_pos();
     }
     create_sea();

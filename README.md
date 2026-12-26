@@ -79,6 +79,7 @@ The landscape repeats itself every 64 km, so with long distances you see the sam
 
 About thirty errors of the original, some examples:
 
+- About one of a thousand starts froze, while the game was looking for a landscape
 - The auto-throttle of the F-14 went to idle or full power when it was switched on
 - The Harrier lost 15 percent of its thrust also when flying straight ahead
 - The last 4.6 meters of the carrier deck had no floor

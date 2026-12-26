@@ -161,6 +161,8 @@ Errors of the original corrected. The reasons are in comments in the code.
     plane, a damaged settings file, an error while exiting
   - The game went on without a window when none could be opened, and refused to
     start a flight when the settings could not be saved
+  - About one of a thousand starts never ended, as the ship was where the sea can
+    never be deep. The same could happen when changing to the fractal landscape.
 
  Flying
   - Auto-throttle (F-14): went to idle or full power when switched on

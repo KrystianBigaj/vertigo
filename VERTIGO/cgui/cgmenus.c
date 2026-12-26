@@ -125,10 +125,13 @@ void change_landscape() {
            extern cartvektor get_carrier_pos();
 
            cartvektor c_pos=get_carrier_pos();
-           while ( (HUDmode==ILS && groundalt(x,y) > 0) ||
-                    groundalt(c_pos.x,c_pos.y) > -2000 ) {
-             /* HUDmode==ILS means we are on final to carrier */
+           int attempts=0;
+           /* Close to the airfield, there is never any sea, and this would go on forever */
+           while ( (HUDmode==ILS && groundalt(x,y) > 0 && attempts < 100) ||
+                   (groundalt(c_pos.x,c_pos.y) > -2000 && attempts < 1000) ) {
+             /* HUDmode==ILS means we are on final to carrier, or that it was chosen elsewhere */
              init_map();
+             attempts++;
              c_pos=get_carrier_pos();
            }
            create_sea();

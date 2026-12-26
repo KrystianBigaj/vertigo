@@ -185,6 +185,17 @@ void init_carrier(int xpos, int ypos)
 
 
 
+void move_carrier(int xpos, int ypos)
+/* To another place, before the flight has begun */
+{
+ carrier_pos.x=1000.0*xpos;
+ carrier_pos.y=1000.0*ypos;
+ waypointlst[carr_wpt_id].pos.x=carrier_pos.x;
+ waypointlst[carr_wpt_id].pos.y=carrier_pos.y;
+}
+
+
+
 void update_carrier()
 {
  extern float dt;
