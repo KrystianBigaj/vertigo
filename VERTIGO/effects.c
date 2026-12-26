@@ -50,6 +50,7 @@ cartvektor rot_to_plane(cartvektor a);
 float atmospheric_temperature(float h);
 float atmospheric_pressure(float h);
 float atmospheric_density(float h);
+bool on_wheels();
 
 
 /* ---------- What is where ---------- */
@@ -216,16 +217,6 @@ static engine_state state_of(const exhaust *e)
  s.power =s.running ? limited(s.power, 0,1) : 0;
  s.burner=s.running ? limited(s.burner,0,1) : 0;
  return(s);
-}
-
-
-
-static bool on_wheels()
-{
- int i;
-
- for (i=0; i<ngears; i++) if (gear[i].strokepos > 0) return(true);
- return(false);
 }
 
 

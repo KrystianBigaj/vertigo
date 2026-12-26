@@ -677,7 +677,8 @@ altitudes. Also recovery from a compressor stall may lead to flame out.
 
 Engine air restarts are initiated py pressing "e". For a succesfull restart,
 go to moderate or low altitude and pick up speed to windmill RPM to a
-useful range. Do not apply throttle too abruptly, or you will stall the
+useful range. On the ground, "e" uses a starter: press it until the RPM rises,
+and wait for idle RPM. On the tarmac, the flight begins with the engines off. Do not apply throttle too abruptly, or you will stall the
 engine during the restart.
 
 Rocket engines

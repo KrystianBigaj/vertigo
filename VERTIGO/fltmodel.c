@@ -1574,6 +1574,16 @@ void init_targets()
 
 
 
+bool on_wheels()
+{
+ int i;
+
+ for (i=0; i<ngears; i++) if (gear[i].strokepos > 0) return(true);
+ return(false);
+}
+
+
+
 void fill_fuel_tanks()
 {
  /* Fills up tanks, starting with high indices */

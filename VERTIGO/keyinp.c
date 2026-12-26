@@ -626,8 +626,13 @@ void keyinput() // Keyboard input. Only to be called if buffer is not empty
     if (!(key_shifts & (KB_SHIFT_FLAG | KB_ALT_FLAG | KB_CTRL_FLAG))) {
       if (njetengines > 0) {
         int i;
-        for (i=0; i<njetengines; i++)
+        for (i=0; i<njetengines; i++) {
+          /* In flight, the air turns the engine. On the ground, that takes a starter, or no jet
+             could ever leave the tarmac, where the flight begins with the engines off. */
+          if (detail_jet && on_wheels() && jengine[i].rpm < 0.2*jengine[i].idle_rpm)
+            jengine[i].rpm = 0.2*jengine[i].idle_rpm;
           if (rnd(100) > 25) jengine[i].ignition = true;
+        }
       }
 	    if (nrocketengines > 0) {
         int i;

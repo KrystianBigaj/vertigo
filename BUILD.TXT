@@ -173,6 +173,7 @@ Errors of the original corrected. The reasons are in comments in the code.
   - Wheels skidded differently to the left and to the right. The outrigger wheels
     of the Harrier were not alike.
   - An aircraft parked on the carrier slid away, by up to 36 meters in 2 minutes,
+  - The realistic jet engines could not be started on the tarmac, where they are off
     as small steps of the ship and the aircraft were rounded differently
   - The F-14 rolled slowly to one side with the stick centered
   - The LSO never said "You're lined up right", and his impression of the angle
