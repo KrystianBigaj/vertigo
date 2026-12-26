@@ -76,6 +76,7 @@
     <ClCompile Include="VERTIGO\mymath.c" />
     <ClCompile Include="VERTIGO\polygrap.c" />
     <ClCompile Include="VERTIGO\sound.c" />
+    <ClCompile Include="VERTIGO\terrain.c" />
     <ClCompile Include="VERTIGO\vertigo.c" />
     <ClCompile Include="VERTIGO\wreck.c" />
   </ItemGroup>

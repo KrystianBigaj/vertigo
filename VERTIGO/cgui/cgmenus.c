@@ -218,6 +218,7 @@ void graphics_setup_window(void *data) {
   static int id, id2, id3, id4, id5, id6, id7;
   static t_stdata st_data;
 
+  static char dist_text[60];
   MkDialogue(ADAPTIVE, "Graphics setup", 0);
 
   grares = graphmode;
@@ -252,7 +253,8 @@ void graphics_setup_window(void *data) {
 
   //StartContainer(DOWNLEFT, ADAPTIVE, "", CT_BORDER);
   cdraw_dist = ground_view; 
-  id4 = AddEditBox(DOWNLEFT, 30, "~Landscape drawing distance (km)", FINT, 0, &cdraw_dist);
+  sprintf(dist_text, "~Landscape drawing distance (%d-%d km)", min_ground_view, max_ground_view);
+  id4 = AddEditBox(DOWNLEFT, 30, dist_text, FINT, 0, &cdraw_dist);
   AddHandler(id4, catch_edit_geom, &st_data);
   //EndContainer();
   AddTag(DOWNLEFT,"");

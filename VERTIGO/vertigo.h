@@ -359,12 +359,19 @@ typedef struct {
 
 /* How far the landscape is drawn, in km. The map repeats itself every 64 km. */
 #define min_ground_view      4
-#define max_ground_view     50
 #define default_ground_view 40
+#ifdef OPENGL_PORT
+#  define max_ground_view  500
 
-/* Two triangles for each square km. All of them have to fit, as they are only
-   sorted by distance within the queue. */
-#define max_poly_queue_length (2*(2*max_ground_view)*(2*max_ground_view))
+/* Polygons are only sorted by distance within the queue. So the aircraft has to fit into it
+   together with all of its flames, smoke and pieces. TERRAIN.C does not need it. */
+#  define max_poly_queue_length 20000
+#else
+#  define max_ground_view   50
+
+/* Two triangles for each square km */
+#  define max_poly_queue_length (2*(2*max_ground_view)*(2*max_ground_view))
+#endif
 
 
 

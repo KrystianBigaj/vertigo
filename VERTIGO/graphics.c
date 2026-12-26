@@ -707,6 +707,7 @@ short find_ground_color(float lighting, float dist, short gnd_col)
 
 
 
+#ifndef OPENGL_PORT /* That one has TERRAIN.C */
 void draw_poly_map()
 {
  #define poly_grid max_ground_view
@@ -765,15 +766,7 @@ void draw_poly_map()
    cartvektor view_to_obj;
    float distance=sqrt(SQR(poly_map[idx_x][idx_y].pos.x-viewx)+SQR(poly_map[idx_x][idx_y].pos.y-viewy)+SQR(poly_map[idx_x][idx_y].pos.z-viewz));
    float normfak=1/distance;
-#ifdef OPENGL_PORT
-   const float hazy_dist=0; /* See haze_at() */
-
-   /* The landscape ends in a circle, and not with the corners of a square */
-   if (SQR(poly_map[idx_x][idx_y].pos.x+poly_mask/2-viewx)+
-       SQR(poly_map[idx_x][idx_y].pos.y+poly_mask/2-viewy) > SQR(view_radius)) continue;
-#else
    const float hazy_dist=distance/view_radius;
-#endif
 
    view_to_obj.x=poly_map[idx_x][idx_y].pos.x-viewx;
    view_to_obj.y=poly_map[idx_x][idx_y].pos.y-viewy;
@@ -851,6 +844,7 @@ void draw_poly_map()
    clock_stop(7);
   #endif
 }
+#endif
 
 
 
@@ -1043,12 +1037,13 @@ void draw_poly_queue(void)
 
 
 
+#ifndef OPENGL_PORT
 /* The sorted landscape is kept apart, as what stands on it uses the queue too */
 static poly_scrcoord ground_queue[max_poly_queue_length];
 static int           ground_queue_length=0;
 static int           ground_drawn=0;
 
-static void prepare_ground()
+static void prepare_terrain()
 {
  draw_poly_map();
  copy_sorted_queue(ground_queue);
@@ -1059,7 +1054,7 @@ static void prepare_ground()
 
 
 
-static void draw_ground_to(float dist)
+static void draw_terrain_to(float dist)
 /* Goes on with the landscape, from the far end up to this distance */
 {
  int first=ground_drawn;
@@ -1068,6 +1063,16 @@ static void draw_ground_to(float dist)
     ground_drawn++;
  draw_polygons(ground_queue+first, ground_drawn-first);
 }
+
+
+
+static float terrain_reach(float dist)
+/* The distance of a triangle is that of its middle. This is how much farther away one of its
+   corners can be. */
+{
+ return(800);
+}
+#endif
 
 
 
@@ -1351,24 +1356,21 @@ static void draw_ground_and_sites()
    in triangles of a square km. It was drawn after all of the landscape before, and
    could be seen through the hills. Now the hills in front of it come later. */
 {
- /* The dist of a triangle is the one of its middle. This is how much farther away
-    one of its corners can be. */
- const float triangle_reach=800;
  const float dotted=1500;  /* The dots are on the ground, but below everything else */
  bool        ground_done=(groundtype==0);
  site        list[maxnsites];
  int         i, n=find_sites(list);
 
  for (i=0; i<=n; i++) {
-   float behind = (i<n) ? list[i].dist-triangle_reach : 0;
+   float behind = (i<n) ? list[i].dist-terrain_reach(list[i].dist) : 0;
 
    if (!ground_done) {
      if (behind < dotted) {
-       draw_ground_to(-1);
+       draw_terrain_to(-1);
        if ( viewz < groundalt(viewx,viewy)+3000 ) dot_ground(10,100);
        ground_done=true;
      }
-     else draw_ground_to(behind);
+     else draw_terrain_to(behind);
    }
    if (i<n) draw_site(list[i].id);
  }
@@ -1414,7 +1416,7 @@ void outside()
 	   draw_sun();
 	   sort_poly_queue();
 	   draw_poly_queue();
-       prepare_ground();
+       prepare_terrain();
  }
 
  draw_ground_and_sites();

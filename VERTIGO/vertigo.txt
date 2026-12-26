@@ -174,11 +174,17 @@ Graphics menu: Viewing geometry:
 
 Graphics menu: Set landscape drawing distance:
 	This parameter sets to what distance to draw the fractal
-	landscape out to, between 4 and 50 kilometers, with 40 kilometers
-	as default. The airfield, the carrier and the targets can be seen
-	up to five times as far as in the original version (4 to 10
-	kilometers), but not beyond the landscape. A shorter distance may
-	help you to achieve a proper frame rate on a slow computer.
+	landscape out to, between 4 and 500 kilometers, with 40 kilometers
+	as default. The original version had 4 to 10 kilometers.
+	 The higher you fly, the more it is worth: seen from 12 kilometers
+	of altitude, a landscape of 40 kilometers ends far below the
+	horizon, and one of 300 or more close to it. The landscape repeats
+	itself every 64 kilometers, so beyond that you will see the same
+	mountains again.
+	 The airfield, the carrier and the targets can be seen up to five
+	times as far as in the original version, but not beyond the
+	landscape. A shorter distance may help you to achieve a proper
+	frame rate on a slow computer or phone.
 
 Configure calculations:
 	Here you state how many iterations of the flight model that is

@@ -134,11 +134,12 @@ F-104 open and close, those of the Harrier turn, and there are white streaks beh
 wing tips when pulling many G's. All of that is in effects.c, which only watches the
 flight: a flight is the same with and without it. The manual describes when to see what.
 
-The landscape is drawn up to 40 km away, instead of 8. The airfield, the carrier,
-the targets and the lights can be seen up to five times as far as before, and
-everything fades away in the distance instead of ending at a line. The distance is
-in Program Setup / Graphics, from 4 to 50 km. A settings file of an earlier version
-is changed to five times its distance once.
+The landscape is drawn up to 40 km away, instead of 8. The distance is in Program Setup /
+Graphics, from 4 to 500 km. terrain.c makes this possible: its triangles get larger with the
+distance, without a visible change. The airfield, the carrier, the targets and the lights
+can be seen up to five times as far as before, and everything fades away in the distance
+instead of ending at a line. A settings file of an earlier version is changed to five times
+its distance once.
 
 Changed for 64 bits, OpenGL and current compilers:
   vertigo.c, vertigo.h, keyinp.c, keyinp.h, config.c, mtable.c, mymath.h,

@@ -21,7 +21,7 @@ endif
 
 # vertigo.c, accel.c and mtable.c include some of the other .c files
 GAME = accel aoa360 astro blast blt_inst carrier cgui/cgmenus config effects gen_wing \
-       keyinp map message mtable mymath polygrap sound vertigo wreck
+       keyinp map message mtable mymath polygrap sound terrain vertigo wreck
 PLATFORM = plat_gfx plat_gl plat_gui plat_joystick plat_main plat_sdl plat_sound
 
 BUILD = build/linux

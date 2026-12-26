@@ -69,6 +69,7 @@
 #ifdef OPENGL_PORT
 #  include "effects.h"
 #  include "wreck.h"
+#  include "terrain.h"
 #endif
 
 #include <allegro.h>
