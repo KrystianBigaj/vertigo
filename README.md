@@ -140,7 +140,7 @@ instruments and how to land on the carrier. The game shows them in its Help menu
 
 ## Where things are
 
-The branch `master` has the original sources, `opengl` has this version.
+The first commit has the original sources as they were released.
 
 | | |
 |---|---|
