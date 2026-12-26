@@ -15,6 +15,7 @@
 #include "carrier.h"
 #include "mymath.h"
 #include "config.h"
+#include "mods.h"
 #include "mgui/mgerror.h"
 
 #include "sound.h"
@@ -36,7 +37,6 @@ extern bool ctrlexpo, msec_running;
 
 extern bool detail_prop, detail_jet; /*, body_gyro_active*/;
 extern bool wind_active;
-extern bool stress_limits;
 extern bool auto_coordination;
 extern bool show_instruments;
 
@@ -93,7 +93,7 @@ cartvektor svmult(float a, cartvektor b);
 /* Written after everything else, so that older versions of the program can read the
    file too. Files without it are from the time when the landscape was drawn to 10 km
    at most. What comes after it is only in files with a higher number:
-   2: stress_limits */
+   2: The mods. There can be fewer of them than this program has. */
 static const int settings_version=2;
 
 
@@ -157,7 +157,7 @@ void save_config(void)
  fwrite(&smooth_pan        ,sizeof(bool) ,1,fp);
  fwrite(&graphmode         ,sizeof(int)  ,1,fp);
  fwrite(&settings_version  ,sizeof(int)  ,1,fp);
- fwrite(&stress_limits     ,sizeof(bool) ,1,fp);
+ fwrite(mods               ,sizeof(bool) ,nmods,fp);
  fclose(fp);
 }
 
@@ -196,7 +196,7 @@ static void check_config(void)
 void load_config(void)
 {
  FILE *fp;
- int version;
+ int version, i;
 
  if(!(fp=fopen(cnf_file,"rb"))) {
           errormessage("Cannot open configuration file.");
@@ -293,7 +293,8 @@ void load_config(void)
       load_conf_error();
  if(fread(&version,sizeof(int),1,fp)!=1) version=0;
  if(version < 1 && ground_view >= 4 && ground_view <= 10) ground_view*=5;
- if(version < 2 || fread(&stress_limits,sizeof(bool),1,fp)!=1) stress_limits=true;
+ for (i=0; i<nmods; i++)
+     if(version < 2 || fread(&mods[i],sizeof(bool),1,fp)!=1) mods[i]=true;
  fclose(fp);
  check_config();
 }

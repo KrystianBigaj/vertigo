@@ -20,6 +20,7 @@
 #include "config.h"
 #include "map.h"
 #include "message.h"
+#include "mods.h"
 #include "mymath.h"
 #include "effects.h"
 #include "blast.h"
@@ -764,6 +765,7 @@ static bool break_body(int number, float violence)
 {
  int i;
 
+ if (!mods[MOD_PIECES]) return(false);
  for (i=0; i<nparts; i++)
      if ((bodies[number].parts >> i & 1) && parts[i].attached &&
          parts[i].strength*between(0.75,1.25) < violence) parts[i].attached=false;
@@ -984,7 +986,7 @@ static void paint_scraps(cartvektor pos, cartvektor speed, float violence, int n
  short colors[8];
  int   i;
 
- if (npanels==0) return;
+ if (npanels==0 || !mods[MOD_PIECES]) return;
  for (i=0; i<8; i++) colors[i]=panels[(int)(npanels*0.999*chance())].color;
  throw_scraps(pos,speed,violence,0.7*roughness+0.08,colors,8,n);
 }
@@ -1247,7 +1249,7 @@ void break_aircraft(void)
  wreck_time=0;
  last_noise=0;
  next_failure=next_explosion=site_fire=0;
- fuel=get_aircraft_fuel_weight();
+ fuel=mods[MOD_EXPLOSIONS] ? get_aircraft_fuel_weight() : 0; /* Then there is nothing to burn */
  cut_aircraft(id);
  origin=vektor(x,y,z);
 
@@ -1411,7 +1413,7 @@ bool wings_fail(void)
 
  /* A very short load only bends the wings */
  load+=(port_lift+stb_lift-load)*limited(dt/0.12,0,1);
- if (!stress_limits || strongest==0) return(false);
+ if (!mods[MOD_WINGS] || strongest==0) return(false);
 
  part=load > 0 ? load/strongest : -load/(downwards*strongest);
  if (part > 0.78 && fabs(seconds-last_warning) > 2) {
@@ -1443,7 +1445,7 @@ int hits_obstacle(void)
  cartvektor        pos=vektor(x,y,z), at[NPROBES];
  int               i, id=poly_plane_id[current_model];
 
- if (world!=EARTH) return(BY_PLAYER);
+ if (world!=EARTH || !mods[MOD_OBSTACLES]) return(BY_PLAYER);
  if (id!=known_object) {
     known_object=id;
     memset(probe,0,sizeof(probe));
@@ -1490,6 +1492,7 @@ void burst_target(int number)
  static const short colors[]={LIGHTRED,WHITE};
  cartvektor pos=target[number].pos, speed=target[number].vel;
 
+ if (!mods[MOD_EXPLOSIONS]) return;
  fireball(pos,speed,7);
  throw_scraps(pos,speed,18,1.1,colors,2,16);
  if (pos.z < surface_below(pos).pos.z+6) {

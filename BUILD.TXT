@@ -120,14 +120,17 @@ what is only for phones and tablets inside #ifdef TOUCH_CONTROLS.
 
 What was changed (December 2026)
 --------------------------------
+What this version adds can be switched off, each part on its own: "Mods" in the main menu.
+mods.h has the list. With all of it off, a flight goes as it did without these additions.
+The switches are at the end of the settings file, where older versions do not look.
+
 An aircraft that crashes breaks into pieces, which fly, bounce, slide, burn and sink, and
 its fuel explodes. The program ends when the player has seen enough. wreck.c cuts the 3D
 model into parts at the boxes of a table and moves them, blast.c has the fire, smoke,
 dust, water, sparks and scraps. An engine failure and a burst target use these too.
 One can now collide with the hangars, the tower, the side of the ship and the targets, and
-the wings break when they have to carry too much. A box in the Flight Options switches
-the last one off. The setting is at the end of the settings file, where older versions
-do not look. Apart from that, a flight is the same as before.
+the wings break when they have to carry too much. Apart from that, a flight is the same as
+before.
 
 The engines have flames, smoke and contrails, the exhaust nozzles of the F-14 and the
 F-104 open and close, those of the Harrier turn, and there are white streaks behind the

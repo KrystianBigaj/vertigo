@@ -17,6 +17,7 @@
 #include "polygrap.h"
 #include "carrier.h"
 #include "map.h"
+#include "mods.h"
 #include "mymath.h"
 #include "effects.h"
 #include "blast.h"
@@ -312,17 +313,34 @@ static float surface_at(cartvektor pos)
 
 
 
-static void open_nozzle(const exhaust *e)
+static void open_nozzle(int number, bool open)
 /* An octagon closes the pipe in the 3D model. With all of its corners in one place it has
-   no front side, and is not drawn any more. */
+   no front side, and is not drawn any more. When the nozzles do not move, the model has to
+   be as it was, with the end of the F-14's pipe in its old place. */
 {
- int i, j;
+ static bool           opened[nexhausts];
+ static polygon_struct lid[nexhausts];
+ static cartvektor     ring[nexhausts][8];
+ const exhaust *e=exhausts+number;
+ cartvektor    *end=object[e->object].vertex+e->vertex+8;
+ int            i, j;
 
+ if (e->closed==e->opened || open==opened[number]) return;
+ opened[number]=open;
+
+ if (e->object==F14) {
+    if (open) memcpy(ring[number],end,sizeof(ring[number]));
+    else      memcpy(end,ring[number],sizeof(ring[number]));
+ }
  for (i=0; i<object[e->object].nfacets; i++) {
      polygon_struct *facet=object[e->object].facet+i;
 
-     if (facet->nedges==8 && facet->edge[0] >= e->vertex && facet->edge[0] < e->vertex+16)
+     if (facet->nedges!=8 || facet->edge[0] < e->vertex || facet->edge[0] >= e->vertex+16) continue;
+     if (open) {
+        lid[number]=*facet;
         for (j=1; j<8; j++) facet->edge[j]=facet->edge[0];
+     }
+     else *facet=lid[number];
  }
 }
 
@@ -523,7 +541,11 @@ static void update_pipe(const exhaust *e, int pipe)
  if (opening[pipe] < 0) opening[pipe]=wanted;
  opening[pipe]+=limited(wanted-opening[pipe], -1.2*dtperframe,1.2*dtperframe);
  flame[pipe]  +=limited(s.burner-flame[pipe], -5*dtperframe,  5*dtperframe);
- if (e->object==F14) move_F14_nozzle(e,pipe);
+ if (e->object==F14 && mods[MOD_FLAMES]) move_F14_nozzle(e,pipe);
+ if (!mods[MOD_SMOKE]) {
+    smoke[pipe].n=contrail[pipe].n=0;
+    return;
+ }
 
  gas.pos   =in_the_world(pipe_end(e));
  gas.speed =svmult(70*s.power,rot_to_plane(exhaust_direction(e)));
@@ -566,12 +588,14 @@ void engine_breaks(int kind, int engine)
         cartvektor pos=in_the_world(pipe_end(e));
 
         broken[pipe]=25;
-        fireball(pos,v,1.6);
-        throw_scraps(pos,v,12,0.12,metal,2,8);
+        if (mods[MOD_EXPLOSIONS]) {
+           fireball(pos,v,1.6);
+           throw_scraps(pos,v,12,0.12,metal,2,8);
+        }
      }
      pipe++;
  }
- play_wav(EXPLODE_WAV, 180, 128, 1100, false);
+ if (mods[MOD_EXPLOSIONS]) play_wav(EXPLODE_WAV, 180, 128, 1100, false);
 }
 
 
@@ -603,15 +627,13 @@ void update_effects()
     return;
  }
 
- if (id != shown_object) {
-    clear_effects(id);
-    for (i=0; i<nexhausts; i++)
-        if (exhausts[i].object==id && exhausts[i].closed < exhausts[i].opened) open_nozzle(exhausts+i);
- }
+ if (id != shown_object) clear_effects(id);
  effect_time=fmod(effect_time+dtperframe,2*PI);
 
- for (i=0; i<nexhausts; i++)
-     if (exhausts[i].object==id) update_pipe(exhausts+i,pipe++);
+ for (i=0; i<nexhausts; i++) if (exhausts[i].object==id) {
+     open_nozzle(i,mods[MOD_FLAMES]);
+     update_pipe(exhausts+i,pipe++);
+ }
 
  for (i=0; i<ntips; i++) {
      int side;
@@ -622,7 +644,8 @@ void update_effects()
          float       lift=2*(side==0 ? port_lift : stb_lift);
 
          avg_lift[side]+=(lift-avg_lift[side])*limited(dtperframe/0.1,0,1);
-         update_trail(&vortex[side],VORTEX, wing_tip_air(tip,avg_lift[side]));
+         if (mods[MOD_VAPOR]) update_trail(&vortex[side],VORTEX, wing_tip_air(tip,avg_lift[side]));
+         else vortex[side].n=0;
      }
  }
 }
@@ -1206,7 +1229,7 @@ void draw_effects(bool show_plane)
     is behind them. Only the pilot of the F-14 can look past it at the flames. */
  if (inside && shown_object!=F14) show_plane=false;
 
- if (show_plane) for (i=0; i<nexhausts; i++) {
+ if (show_plane && mods[MOD_FLAMES]) for (i=0; i<nexhausts; i++) {
     const exhaust *e=exhausts+i;
     engine_state   s;
 

@@ -24,6 +24,7 @@ as "vertigo.txt"
       Graphics: Set landscape drawing distance 
       Calculations 
       Realism 
+      Mods 
     Keyboard commands 
     Head Up Display 
       Navigation mode 
@@ -232,7 +233,34 @@ Realism:
         Realistic jet engine             Active / button in
         Wind                             Active / button in
         Manual rudder control            Active / button in
-        Wings can break off              Active / button in
+
+Mods:
+        This version adds some things that the original does not have.
+        "Mods" in the main menu shows them. Each one can be switched off,
+        also during a flight.
+
+        Only to be seen:
+
+        Engine flames, moving nozzles
+        Engine smoke, contrails
+        White streaks behind the wing tips
+                See "Flames, smoke and vapor".
+
+        These change how a flight can end:
+
+        Aircraft break into pieces
+        Explosions and fire
+                With only one of them, an aircraft that crashes falls apart
+                without fire, or burns in one piece. Without both, the
+                picture stops, as in the original.
+        Buildings, ship and targets are solid
+                Otherwise you can fly through the hangars, the tower, the
+                side of the carrier and the targets.
+        Wings break off with too many G's
+                See "Collisions and damage".
+
+        "All" and "None" set all of them at once. How far the landscape
+        is drawn is in the Graphics menu.
 
 Keyboard commands
 	Please refer to the menu page, accessible by pressing [ESC].
@@ -707,12 +735,13 @@ at these loads:
                                Supporter       9 G
 With less weight, they can take more G's, and when pushing the nose down, only 80% of
 that. A message warns you before it happens. Below about 600 knots you cannot get
-there with the F-14, but the U-2 is in danger from 240 knots on. "Wings can break
-off" in the Flight Options switches this off.
+there with the F-14, but the U-2 is in danger from 240 knots on.
 
 After a failure, an engine smokes for a while.
 
 One can still taxi into the hangars, but not faster than 15 knots.
+
+"Mods" in the main menu switches off each part of this.
 
 
 

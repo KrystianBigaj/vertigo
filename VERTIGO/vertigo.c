@@ -66,10 +66,11 @@
 #include "astro.h"
 #include "gen_wing.h"
 #include "accel.h"
+#include "mods.h"
 #ifdef OPENGL_PORT
 #  include "effects.h"
-#  include "wreck.h"
 #  include "terrain.h"
+#  include "wreck.h"
 #endif
 
 #include <allegro.h>
@@ -299,7 +300,7 @@ bool crash=false;
 #ifdef OPENGL_PORT
 int  crash_cause=BY_PLAYER;
 #endif
-bool stress_limits=true;   /* Only the OpenGL version looks at it */
+bool mods[nmods]={true,true,true,true,true,true,true}; /* Only the OpenGL version looks at them */
 bool calc_all;
 bool detail_prop=true;
 bool detail_jet=true;
@@ -1771,7 +1772,10 @@ int main(int argc, char *argv[])
     stall_horn(false);
     stall_horn_on=false;
  }
- if (crash_cause!=BY_PLAYER) watch_wreck();
+ /* Without pieces and explosions, the picture stops as in the original. But a wing that has
+    broken off, and what becomes of the rest, has to be seen in any case. */
+ if (crash_cause==OVERLOAD || (crash_cause!=BY_PLAYER && (mods[MOD_PIECES] || mods[MOD_EXPLOSIONS])))
+    watch_wreck();
  else
 #endif
  wait_for_player();

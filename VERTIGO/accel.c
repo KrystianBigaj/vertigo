@@ -12,6 +12,7 @@
 #include "carrier.h"
 #include "map.h"
 #include "config.h"
+#include "mods.h"
 #ifdef OPENGL_PORT
 #  include "wreck.h"
 #endif
@@ -983,7 +984,7 @@ void findaccel()
        play_wav(CRASH_WAV, 255, 180, 1000, false);
     }
 #ifdef OPENGL_PORT
-    if (on_carrier && wheelalt < -2.5) {
+    if (on_carrier && wheelalt < -2.5 && mods[MOD_OBSTACLES]) {
        /* It has not come from above, but through the side of the ship. The spring would
           throw the aircraft high into the air. */
        if (!crash) {

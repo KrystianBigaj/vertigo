@@ -1,8 +1,7 @@
 /* What has ended the flight */
 enum {BY_PLAYER, HIT_GROUND, HIT_OBSTACLE, HIT_TARGET, OVERLOAD};
 
-extern int  crash_cause;       /* One of these. In VERTIGO.C, with the next one */
-extern bool stress_limits;     /* The wings break when they have to carry too much */
+extern int crash_cause;        /* One of these. In VERTIGO.C */
 
 int        hits_obstacle(void);
 bool       wings_fail(void);

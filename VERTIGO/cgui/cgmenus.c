@@ -13,6 +13,7 @@
 #include "../blt_inst.h"
 #include "../polygrap.h"
 #include "../mymath.h"
+#include "../mods.h"
 #ifdef TOUCH_CONTROLS
 #  include "../platform/touch.h"
 #endif
@@ -20,7 +21,7 @@
 extern bool  crash;
 extern planemodel modeltable[nmodels];
 extern short current_model;
-extern bool  detail_prop, detail_jet, wind_active, auto_coordination, stress_limits;
+extern bool  detail_prop, detail_jet, wind_active, auto_coordination;
 extern int   start_loc_selection;
 extern float time_of_day;
 extern short talk_volume, engine_volume, effect_volume;
@@ -73,7 +74,7 @@ static int cncalc;
 static int cshowcpit, cshowplane, csmpan;
 static int starsel, cbright;
 static float clatitude, cstartime;
-static int propcheck, jetcheck, windcheck, accheck, stresscheck;
+static int propcheck, jetcheck, windcheck, accheck;
 static int talk_vol, engine_vol, effect_vol;
 static bool  model_changed;
 static bool  StartUp;
@@ -217,8 +218,8 @@ void graphics_setup_window(void *data) {
   //gfxmode_strs must comply with the definitions in config.h
   static int id, id2, id3, id4, id5, id6, id7;
   static t_stdata st_data;
-
   static char dist_text[60];
+
   MkDialogue(ADAPTIVE, "Graphics setup", 0);
 
   grares = graphmode;
@@ -830,9 +831,6 @@ static void close_flight_options(void *data) {
     wind_changed = true;
 	}
 	auto_coordination = !accheck;
-#ifdef OPENGL_PORT
-	stress_limits = stresscheck;
-#endif
 
   CloseWin(NULL);
 }
@@ -945,11 +943,6 @@ void flight_options_window(void *data) {
 	else accheck=0;
 	AddCheck(DOWNLEFT, "Manual ~rudder control", &accheck);
 
-#ifdef OPENGL_PORT
-	stresscheck = stress_limits ? 1 : 0;
-	AddCheck(DOWNLEFT, "Wings can ~break off  ", &stresscheck);
-#endif
-
 	AddTag(DOWNLEFT,"Check all for max realism.");
 
 	EndContainer();
@@ -960,6 +953,62 @@ void flight_options_window(void *data) {
 
 	DisplayWin();
 }
+
+#ifdef OPENGL_PORT
+//********************************************
+// Mods: what this version adds to the original
+//********************************************
+
+static int modcheck[nmods];
+
+static void add_mod(int mod, const char *text) {
+  modcheck[mod] = mods[mod] ? 1 : 0;
+  AddCheck(DOWNLEFT, text, &modcheck[mod]);
+}
+
+static void check_mods(void *data) {
+  int i;
+
+  for (i=0; i<nmods; i++) modcheck[i] = *(const int *)data;
+}
+
+static void close_mods(void *data) {
+  int i;
+
+  for (i=0; i<nmods; i++) mods[i] = modcheck[i];
+  CloseWin(NULL);
+}
+
+void mods_window(void *data) {
+  static int all=1, none=0;
+
+  MkDialogue(ADAPTIVE, "Mods", 0);
+
+  AddTag(DOWNLEFT, "What this version adds to Vertigo "VERSION);
+  AddTag(DOWNLEFT, "");
+
+  StartContainer(DOWNLEFT, ADAPTIVE, "Engines and air", CT_BORDER);
+  add_mod(MOD_FLAMES, "Engine ~flames, moving nozzles");
+  add_mod(MOD_SMOKE,  "Engine ~smoke, contrails");
+  add_mod(MOD_VAPOR,  "~White streaks behind the wing tips");
+  EndContainer();
+  AddTag(DOWNLEFT, "");
+
+  StartContainer(DOWNLEFT, ADAPTIVE, "Crashes and damage", CT_BORDER);
+  add_mod(MOD_PIECES,     "Aircraft break into ~pieces");
+  add_mod(MOD_EXPLOSIONS, "~Explosions and fire");
+  add_mod(MOD_OBSTACLES,  "~Buildings, ship and targets are solid");
+  add_mod(MOD_WINGS,      "Wings break off with too many ~G's");
+  EndContainer();
+  AddTag(DOWNLEFT, "");
+
+  AddButton(DOWNLEFT, "~All", check_mods, &all);
+  AddButton(RIGHT, "~None", check_mods, &none);
+  AddButton(RIGHT|ALIGNRIGHT, "~Ok", close_mods, NULL);
+
+  DisplayWin();
+}
+#endif
 
 //**********************
 // For Help -> Show Keys
@@ -1120,6 +1169,9 @@ void main_menu(void) {
   SetCguiFont(font_text);
   AddTag(DOWNLEFT,"");
   AddButton(DOWNLEFT, "Flight ~Options", flight_options_window, NULL);
+#ifdef OPENGL_PORT
+  AddButton(RIGHT, "~Mods", mods_window, NULL);
+#endif
   AddTag(DOWNLEFT,"");
   AddButton(DOWNLEFT, "~Fly!", close_main_window, NULL);
 #ifdef TOUCH_CONTROLS
